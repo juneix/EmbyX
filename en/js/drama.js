@@ -590,6 +590,11 @@
             return `emby_drama_resume_${JSON.stringify(scope)}`;
         }
 
+        getLastSyncKey(kind, libraryId) {
+            const targetId = this.app?.config?.serverId || this.app?.config?.server || 'default';
+            return `embyx_last_${kind}_${targetId}_${libraryId}`;
+        }
+
         getPlaybackRecord() {
             try {
                 const saved = JSON.parse(localStorage.getItem(this.getPlaybackKey()) || 'null');
@@ -616,7 +621,7 @@
                 path.push({ id: this.currentFolderId, name: this.currentFolderName, type: this.currentFolderType, seriesId: videoData.SeriesId, startIndex: app.state.startIndex || 0 });
             }
             const previous = this.getPlaybackRecord();
-            const previousDate = previous?.itemId === String(videoData.Id) ? previous.date : localStorage.getItem(`emby_last_date_${app.state.currentLibraryId}`);
+            const previousDate = previous?.itemId === String(videoData.Id) ? previous.date : localStorage.getItem(this.getLastSyncKey('date', app.state.currentLibraryId));
             const record = {
                 itemId: String(videoData.Id),
                 position: videoEl.ended ? 0 : Math.max(0, videoEl.currentTime || 0),
@@ -630,9 +635,9 @@
                 this._lastPlaybackItem = record.itemId;
                 const dramaId = videoData.SeriesId || this.activePlayingFolderId || this.currentFolderId;
                 if (dramaId) this.saveDramaProgress(dramaId, record.itemId, videoData.IndexNumber || (app.state.currentIndex + 1));
-                localStorage.setItem(`emby_last_id_${app.state.currentLibraryId}`, record.itemId);
+                localStorage.setItem(this.getLastSyncKey('id', app.state.currentLibraryId), record.itemId);
                 if (!app._isFirstLoad) {
-                    localStorage.setItem(`emby_last_date_${app.state.currentLibraryId}`, record.date);
+                    localStorage.setItem(this.getLastSyncKey('date', app.state.currentLibraryId), record.date);
                     clearTimeout(app._syncTimer);
                     const { server, userId } = app.config;
                     const libId = app.state.currentLibraryId;
@@ -654,7 +659,7 @@
             const libraryId = app.state.currentLibraryId;
             record = record || this.getPlaybackRecord();
             if (!record) {
-                const itemId = localStorage.getItem(`emby_last_id_${libraryId}`);
+                const itemId = localStorage.getItem(this.getLastSyncKey('id', libraryId));
                 if (itemId) record = { itemId, position: null, path: [], startIndex: 0 };
             }
             if (!record?.itemId) return false;

@@ -13,12 +13,15 @@
         #wallpaper::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.55); }
         button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
-        .page { max-width: 480px; margin: auto; padding: env(safe-area-inset-top) 16px max(20px, env(safe-area-inset-bottom)); }
-        header { display: flex; align-items: center; justify-content: space-between; height: 60px; }
-        h1 { font-size: 18px; margin: 0; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
-        .back { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink); text-decoration: none; }
+        .page { max-width: 480px; margin: auto; padding: 16px 16px max(20px, env(safe-area-inset-bottom)); }
+        .topbar { position: sticky; top: 0; z-index: 20; width: 100%; border-bottom: 1px solid rgba(55,65,81,.5); background: rgba(0,0,0,.5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); padding-top: env(safe-area-inset-top, 0px); }
+        .topbar-inner { max-width: 480px; height: 56px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; justify-content: center; position: relative; }
+        .topbar h1 { font-size: 18px; line-height: 28px; margin: 0; font-weight: 700; }
+        .back { position: absolute; left: 16px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 9999px; color: #9ca3af; text-decoration: none; }
+        .back:active { color: #d1d5db; }
+        .back svg { width: 24px; height: 24px; }
         svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-        .brand { display: grid; place-items: center; width: 44px; height: 44px; }
+        .brand { position: absolute; right: 16px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
         .brand img { display: block; width: 28px; height: 28px; border-radius: 8px; }
         .glass { background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.3); border-radius: 16px; box-shadow: 0 4px 30px rgba(0,0,0,.1); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
         .preview { aspect-ratio: 16/9; overflow: hidden; }
@@ -60,16 +63,16 @@
         #toast { position: fixed; top: 18%; left: 50%; z-index: 100; width: max-content; max-width: 80vw; padding: 8px 16px; border-radius: 9999px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.1); box-shadow: inset 0 1px 1px rgba(255,255,255,.25), 0 8px 24px rgba(0,0,0,.3); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #fff; font-size: 14px; text-align: center; white-space: normal; pointer-events: none; opacity: 0; transform: translateX(-50%); transition: opacity .3s; }
         #toast.show { opacity: 1; }
         @media (min-width: 640px) {
-            .page { max-width: 620px; }
+            .page, .topbar-inner { max-width: 620px; }
         }
         @media (min-width: 1000px) {
-            .page { max-width: 1180px; }
+            .page, .topbar-inner { max-width: 1180px; }
             .layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr); gap: 24px; align-items: start; }
-            .stage { position: sticky; top: 16px; }
+            .stage { position: sticky; top: calc(72px + env(safe-area-inset-top, 0px)); }
             .panel > section:first-child { margin-top: 0; }
         }
         @media (max-width: 350px) {
-            .page { padding-left: 12px; padding-right: 12px; }
+            .page, .topbar-inner { padding-left: 12px; padding-right: 12px; }
             .grid { gap: 6px; }
             .tile strong { font-size: 13px; }
             .env-card { flex-direction: column; justify-content: center; text-align: center; padding: 12px 8px; }
@@ -80,12 +83,14 @@
 <body>
     <div id="wallpaper"></div>
     <div id="toast" role="status" aria-live="polite"></div>
-    <div class="page">
-        <header>
-            <a class="back" href="./index.html" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></a>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a class="back" href="./index.html" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
             <h1>Playback benchmark</h1>
             <span class="brand"><img src="icon.png" alt="EmbyX"></span>
-        </header>
+        </div>
+    </header>
+    <div class="page">
         <main class="layout">
             <div class="stage">
                 <div class="section-head"><h2>Preview</h2><span class="tag">Online test sources, for reference only</span></div>

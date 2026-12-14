@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>EmbyX - Changelog</title>
+    <link rel="icon" type="image/png" href="icon.png">
+    <script src="lib/lucide.min.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #000;
+            --ink: #fff;
+            --muted: #9ca3af;
+            --green: #52B54B;
+            --card: rgba(255, 255, 255, 0.07);
+            --border: rgba(255, 255, 255, 0.12);
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            background: var(--bg);
+            color: var(--ink);
+            font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        #wallpaper { position: fixed; inset: 0; z-index: -1; background: #000 center/cover no-repeat; }
+        #wallpaper::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border-bottom: 1px solid rgba(55, 65, 81, 0.5);
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+        .topbar-inner {
+            max-width: 600px;
+            height: 56px;
+            margin: 0 auto;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .back-btn {
+            position: absolute;
+            left: 16px;
+            width: 40px;
+            height: 40px;
+            border: 0;
+            border-radius: 9999px;
+            background: transparent;
+            color: #9ca3af;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .back-btn:active { color: #d1d5db; }
+        .title {
+            font-size: 18px;
+            line-height: 28px;
+            font-weight: 700;
+            margin: 0;
+        }
+        .all-link {
+            position: absolute;
+            right: 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 34px;
+            padding: 0 10px;
+            border-radius: 9999px;
+            border: 1px solid rgba(82, 181, 75, 0.35);
+            background: rgba(82, 181, 75, 0.12);
+            color: var(--green);
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .all-link:active { opacity: 0.8; }
+        .lucide { width: 24px; height: 24px; stroke-width: 2; }
+        .all-link .lucide { width: 15px; height: 15px; }
+        main {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 16px 16px calc(32px + env(safe-area-inset-bottom, 0px));
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px 18px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .ver-wrap { display: inline-flex; align-items: center; gap: 8px; }
+        .ver { font-size: 16px; font-weight: 700; color: var(--ink); }
+        .badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 1px 8px;
+            border-radius: 9999px;
+            background: rgba(82, 181, 75, 0.18);
+            color: var(--green);
+            border: 1px solid rgba(82, 181, 75, 0.35);
+        }
+        .date { font-size: 12px; color: var(--muted); }
+        .sec {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--green);
+            margin: 10px 0 4px;
+        }
+        .sec:first-of-type { margin-top: 0; }
+        ul {
+            margin: 0;
+            padding-left: 18px;
+            color: #d1d5db;
+            font-size: 13px;
+        }
+        li + li { margin-top: 4px; }
+        .footer-tip {
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted);
+            padding-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="wallpaper"></div>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a id="backBtn" class="back-btn" href="./index.html" aria-label="Back">
+                <i data-lucide="chevron-left"></i>
+            </a>
+            <h1 class="title">Changelog</h1>
+            <a class="all-link" href="https://github.com/juneix/EmbyX/releases" target="_blank" rel="noopener noreferrer">
+                <i data-lucide="book-open-text"></i>
+                <span>All Releases</span>
+            </a>
+        </div>
+    </header>
+
+    <main>
+        <article class="card">
+            <div class="card-head">
+                <span class="ver-wrap"><span class="ver">v2.0.0</span><span class="badge">Current</span></span>
+                <span class="date">2026-12-12</span>
+            </div>
+            <div class="sec">Added</div>
+            <ul>
+                <li>Liquid Glass UI: Refreshed visual design unified across mobile, desktop, and TV</li>
+                <li>Multi-Source: Added fnOS (with one-tap login) and OpenList direct playback</li>
+                <li>STRM Support: Added STRM direct playback for cloud-mounted short dramas</li>
+                <li>Casting: Added AirPlay, Chromecast, and local network DLNA casting</li>
+                <li>Short Drama: Upgraded folder browsing with continuous playback and progress memory</li>
+                <li>Gallery & Info: Added photo gallery mode, actor filtering, and media info drawer</li>
+                <li>PWA Support: Added install guide and offline changelog</li>
+                <li>Android APK: Added in-app updates, background controls, and screensaver</li>
+            </ul>
+            <div class="sec">Fixed</div>
+            <ul>
+                <li>Playback: Fixed iOS/Safari black screen and silent audio; improved transcode stability</li>
+                <li>Performance: Improved shuffle randomness and loading speed with less stutter</li>
+                <li>Clients: Fixed Android back-gesture conflicts and fnOS library detection</li>
+            </ul>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <span class="ver-wrap"><span class="ver">v1.1</span></span>
+                <span class="date">2026-04-21</span>
+            </div>
+            <div class="sec">Added</div>
+            <ul>
+                <li>Status Sync: Real-time playback progress syncs with Emby/Jellyfin consoles</li>
+                <li>Infinite Scroll: Seamless paging in stream mode and fast grid browsing</li>
+                <li>Short Drama Mode: Locked file-path sorting optimized for short series</li>
+                <li>Smart Autocomplete: Automatically fills HTTP/S protocols and port numbers</li>
+            </ul>
+            <div class="sec">Fixed</div>
+            <ul>
+                <li>Universal Libraries: Resolved folder visibility limits across all library types</li>
+                <li>Shuffle Logic: Refined randomization for fewer repeats</li>
+                <li>Playback Stability: Fixed iOS black screen and improved legacy device transcoding</li>
+                <li>Visual Polish: Fixed backdrop blur overflow and minor UI issues</li>
+            </ul>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <span class="ver-wrap"><span class="ver">v1.0</span></span>
+                <span class="date">2026-03-08</span>
+            </div>
+            <div class="sec">Added</div>
+            <ul>
+                <li>Short-Video Feed: Immersive swipe playback with double-tap favorite and long-press speed</li>
+                <li>Direct Play: Transcode-free playback up to 8K AV1 on supported Android devices</li>
+                <li>Poster Grid: Cover wall browsing with pagination and one-tap shuffle</li>
+                <li>Library Sync: Syncs Emby/Jellyfin libraries, playlists, and favorites locally</li>
+                <li>Multi-Platform: Keyboard, mouse, and TV remote support, plus PWA and Docker</li>
+            </ul>
+        </article>
+
+        <p class="footer-tip">Showing up to 5 recent releases. Tap "All Releases" above for full history.</p>
+    </main>
+
+    <script>
+        if (window.lucide) lucide.createIcons();
+        const backBtn = document.getElementById('backBtn');
+        if (backBtn) {
+            backBtn.addEventListener('click', (e) => {
+                if (window.history.length > 1 && document.referrer && document.referrer.startsWith(window.location.origin)) {
+                    e.preventDefault();
+                    window.history.back();
+                }
+            });
+        }
+
+        (() => {
+            const WALLPAPER_SOURCES = [
+                { url: 'https://bing.biturl.top/?resolution=1920&format=json&index=0&mkt=zh-CN', pick: data => data.url },
+                { url: 'https://bingw.jasonzeng.dev/?index=0&format=json', pick: data => data.url }
+            ];
+            const WALLPAPER_KEY = 'embyx-perf-wallpaper';
+            const today = () => new Date().toISOString().slice(0, 10);
+            const preload = (url) => new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => resolve(true);
+                img.onerror = () => resolve(false);
+                img.src = url;
+            });
+            const paint = (url) => {
+                const el = document.getElementById('wallpaper');
+                if (el) el.style.backgroundImage = 'url("' + url + '")';
+            };
+            async function loadWallpaper() {
+                let cached = null;
+                try { cached = JSON.parse(localStorage.getItem(WALLPAPER_KEY) || 'null'); } catch (e) { }
+                if (cached && cached.date === today() && cached.url && await preload(cached.url)) {
+                    paint(cached.url);
+                    return;
+                }
+                for (const source of WALLPAPER_SOURCES) {
+                    try {
+                        const res = await fetch(source.url, { cache: 'no-store' });
+                        if (!res.ok) continue;
+                        const url = source.pick(await res.json());
+                        if (!url || !(await preload(url))) continue;
+                        paint(url);
+                        try { localStorage.setItem(WALLPAPER_KEY, JSON.stringify({ date: today(), url })); } catch (e) { }
+                        return;
+                    } catch (e) { }
+                }
+            }
+            loadWallpaper();
+        })();
+    </script>
+</body>
+</html>

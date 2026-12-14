@@ -2,11 +2,37 @@
  * EmbyX Authentication & Configuration Controller (Zero-dependency, Vanilla JS)
  * Handles:
  * - LocalStorage configuration loading, saving, and reset
- * - Emby standard authentication with dual headers & fallback
+ * - Multi-server 3-slot storage (embyx_servers / embyx_active_slot) with preview-then-save switching
+ * - Emby / Jellyfin / fnOS / OpenList authentication with dual headers & fallback
  * - fnOS (飞牛影视) gateway OAuth handshake & token exchange
  */
 (function (window) {
     'use strict';
+
+    const SERVERS_KEY = 'embyx_servers';
+    const ACTIVE_SLOT_KEY = 'embyx_active_slot';
+    const MAX_SLOTS = 3;
+
+    const ACTIVE_STORAGE_KEYS = [
+        'emby_server',
+        'emby_user',
+        'emby_token',
+        'emby_uid',
+        'emby_server_id',
+        'emby_pwd_len',
+        'embyx_server_type',
+        'emby_can_delete',
+        'openlist_origin',
+        'openlist_base_path',
+        'openlist_token',
+        'openlist_dir_pwd',
+        'emby_views_cache',
+        'emby_favorites',
+        'emby_lib_id',
+        'emby_lib_type',
+        'emby_pic_lib_id',
+        'emby_pic_lib_type'
+    ];
 
     class AuthManager {
         /**
@@ -19,6 +45,284 @@
             this.keyPrefix = (options && options.keyPrefix) || 'emby';
             this._oauthExchanging = false;
             this._fnosOAuthUrl = null;
+            this.activeSlot = 0;
+            this.editingSlot = 0;
+            this._slotTabsBound = false;
+        }
+
+        isFnosGatewayEnv() {
+            try {
+                return (window.location?.pathname || '').includes('/app/juneix-embyx');
+            } catch (e) {
+                return false;
+            }
+        }
+
+        getActiveSlot() {
+            const raw = parseInt(localStorage.getItem(ACTIVE_SLOT_KEY) || '0', 10);
+            return Number.isInteger(raw) && raw >= 0 && raw < MAX_SLOTS ? raw : 0;
+        }
+
+        getSlots() {
+            const empty = [null, null, null];
+            try {
+                const parsed = JSON.parse(localStorage.getItem(SERVERS_KEY) || 'null');
+                if (Array.isArray(parsed)) {
+                    for (let i = 0; i < MAX_SLOTS; i++) {
+                        empty[i] = parsed[i] && typeof parsed[i] === 'object' ? parsed[i] : null;
+                    }
+                }
+            } catch (e) {}
+            return empty;
+        }
+
+        saveSlots(slots) {
+            const normalized = [null, null, null];
+            for (let i = 0; i < MAX_SLOTS; i++) {
+                normalized[i] = slots && slots[i] && typeof slots[i] === 'object' ? slots[i] : null;
+            }
+            try {
+                localStorage.setItem(SERVERS_KEY, JSON.stringify(normalized));
+            } catch (e) {}
+            return normalized;
+        }
+
+        getConfiguredSlotCount(slots = null) {
+            const list = slots || this.getSlots();
+            return list.filter(s => s && s.url && s.token).length;
+        }
+
+        _readActiveLibSnapshot(prevLib = {}) {
+            return {
+                videoId: localStorage.getItem('emby_lib_id') || prevLib.videoId || '',
+                videoType: localStorage.getItem('emby_lib_type') || prevLib.videoType || '',
+                picId: localStorage.getItem('emby_pic_lib_id') || prevLib.picId || '',
+                picType: localStorage.getItem('emby_pic_lib_type') || prevLib.picType || ''
+            };
+        }
+
+        _readOpenListSnapshot() {
+            return {
+                origin: localStorage.getItem('openlist_origin') || '',
+                basePath: localStorage.getItem('openlist_base_path') || '/',
+                dirPwd: localStorage.getItem('openlist_dir_pwd') || ''
+            };
+        }
+
+        _syncCurrentSlotFromActiveStorage() {
+            const server = localStorage.getItem('emby_server') || '';
+            const token = localStorage.getItem('emby_token') || '';
+            if (!server || !token) return;
+
+            const activeIdx = this.getActiveSlot();
+            const slots = this.getSlots();
+            const existing = slots[activeIdx];
+            const type = EmbyXCommon.getServerType();
+
+            if (!existing || !existing.token) {
+                slots[activeIdx] = {
+                    type,
+                    url: server,
+                    user: localStorage.getItem('emby_user') || '',
+                    token,
+                    userId: localStorage.getItem('emby_uid') || '',
+                    targetId: localStorage.getItem('emby_server_id') || '',
+                    pwdLen: parseInt(localStorage.getItem('emby_pwd_len') || '0', 10) || 0,
+                    canDelete: localStorage.getItem('emby_can_delete') === 'true',
+                    openlist: type === 'openlist' ? this._readOpenListSnapshot() : null,
+                    lib: this._readActiveLibSnapshot()
+                };
+                this.saveSlots(slots);
+            }
+        }
+
+        applySlotToActiveStorage(targetIndex, slots = null) {
+            const list = slots ? [...slots] : this.getSlots();
+            const prevIndex = this.getActiveSlot();
+
+            // 切出前把当前激活槽位的媒体库选择回写到快照，切回时保持记忆
+            if (prevIndex !== targetIndex && list[prevIndex] && list[prevIndex].token) {
+                list[prevIndex] = {
+                    ...list[prevIndex],
+                    lib: this._readActiveLibSnapshot(list[prevIndex].lib || {})
+                };
+            }
+
+            // 彻底清理活跃运行态与缓存键，避免跨服务器串库或污染
+            ACTIVE_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
+
+            const slot = list[targetIndex];
+            if (slot && slot.url && slot.token) {
+                const type = slot.type || 'emby';
+                localStorage.setItem('embyx_server_type', type);
+                localStorage.setItem('emby_server', slot.url);
+                localStorage.setItem('emby_user', slot.user || '');
+                localStorage.setItem('emby_token', slot.token);
+                localStorage.setItem('emby_uid', slot.userId || '');
+                localStorage.setItem('emby_server_id', slot.targetId || '');
+                localStorage.setItem('emby_pwd_len', String(slot.pwdLen || 0));
+                localStorage.setItem('emby_can_delete', slot.canDelete ? 'true' : 'false');
+
+                if (type === 'openlist') {
+                    const ol = slot.openlist || {};
+                    if (ol.origin) localStorage.setItem('openlist_origin', ol.origin);
+                    if (ol.basePath) localStorage.setItem('openlist_base_path', ol.basePath);
+                    localStorage.setItem('openlist_token', slot.token);
+                    if (ol.dirPwd) localStorage.setItem('openlist_dir_pwd', ol.dirPwd);
+                }
+
+                const lib = slot.lib || {};
+                if (lib.videoId) {
+                    localStorage.setItem('emby_lib_id', lib.videoId);
+                    localStorage.setItem('emby_lib_type', lib.videoType || 'library');
+                }
+                if (lib.picId) {
+                    localStorage.setItem('emby_pic_lib_id', lib.picId);
+                    localStorage.setItem('emby_pic_lib_type', lib.picType || 'library');
+                }
+            }
+
+            localStorage.setItem(ACTIVE_SLOT_KEY, String(targetIndex));
+            this.saveSlots(list);
+            this.activeSlot = targetIndex;
+            this.editingSlot = targetIndex;
+        }
+
+        bindSlotTabs() {
+            const container = document.getElementById('serverSlotTabs');
+            if (!container || this._slotTabsBound) return;
+            this._slotTabsBound = true;
+            container.querySelectorAll('[data-slot]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const idx = parseInt(btn.dataset.slot, 10);
+                    if (Number.isInteger(idx) && idx >= 0 && idx < MAX_SLOTS) {
+                        this.selectSlot(idx);
+                    }
+                });
+            });
+            this.syncServerSlotsUI();
+        }
+
+        /**
+         * 判断当前预览槽位在个人中心表单中的 Pro 锁态：
+         * - 活跃槽位：严格以当前在线核验结果 DonateManager.isPlayerOne() 为准
+         * - 空槽位：默认未激活（加锁）
+         * - 已配置非活跃槽位：按上次已知状态回显，切换保存后由整页刷新联网核验真实有效性
+         */
+        isEditingSlotUnlocked() {
+            const isActivePro = !!(window.DonateManager && typeof window.DonateManager.isPlayerOne === 'function' && window.DonateManager.isPlayerOne());
+            if (this.editingSlot === this.activeSlot) return isActivePro;
+            const slot = this.getSlots()[this.editingSlot];
+            if (!slot || !slot.token || !slot.targetId) return false;
+            const activeTargetId = window.DonateManager && typeof window.DonateManager.getCurrentTargetId === 'function'
+                ? window.DonateManager.getCurrentTargetId()
+                : '';
+            if (activeTargetId && slot.targetId === activeTargetId) return isActivePro;
+            return !!(window.DonateManager && typeof window.DonateManager.getBoundCode === 'function' && window.DonateManager.getBoundCode(slot.targetId));
+        }
+
+        /**
+         * 预览指定服务器槽位（仅切换表单回显，不修改活跃运行态、不刷新页面）
+         */
+        selectSlot(index) {
+            if (!this.app) return;
+            const targetIdx = Number.isInteger(index) && index >= 0 && index < MAX_SLOTS ? index : this.getActiveSlot();
+            this.editingSlot = targetIdx;
+
+            const app = this.app;
+            const slots = this.getSlots();
+            const slot = slots[targetIdx];
+
+            if (app.dom.configServer) {
+                app.dom.configServer.value = slot?.url || (targetIdx === this.activeSlot ? app.config.server : '');
+            }
+            if (app.dom.configUser) {
+                app.dom.configUser.value = slot?.user || (targetIdx === this.activeSlot ? app.config.user : '');
+            }
+
+            const hasToken = !!(slot?.token || (targetIdx === this.activeSlot && app.config.token));
+            const pwdLen = slot ? (slot.pwdLen || 0) : (targetIdx === this.activeSlot ? parseInt(localStorage.getItem('emby_pwd_len') || '0', 10) : 0);
+            this._syncPwdPlaceholder(hasToken, pwdLen);
+
+            const iconEl = document.getElementById('serverTypeIcon');
+            if (iconEl) {
+                if (slot && slot.token) {
+                    EmbyXCommon.updateServerTypeIcon(iconEl, slot.type || 'emby');
+                } else if (targetIdx === this.activeSlot && app.config.token) {
+                    EmbyXCommon.updateServerTypeIcon(iconEl);
+                } else {
+                    EmbyXCommon.updateServerTypeIcon(iconEl, '');
+                }
+            }
+
+            const unlocked = this.isEditingSlotUnlocked();
+            if (app.dom.configPlayQuality) {
+                app.dom.configPlayQuality.value = unlocked ? (app.config.playQuality || 'direct') : 'direct';
+            }
+            if (app.dom.configShortDrama) {
+                app.dom.configShortDrama.checked = unlocked ? !!app.config.shortDrama : false;
+            }
+
+            if (window.DonateManager && typeof window.DonateManager.updateUI === 'function') {
+                window.DonateManager.updateUI();
+            } else {
+                this.syncServerSlotsUI();
+            }
+        }
+
+        syncServerSlotsUI() {
+            const container = document.getElementById('serverSlotTabs');
+            const slots = this.getSlots();
+            const configuredCount = this.getConfiguredSlotCount(slots);
+            const isPaid = !!(window.DonateManager && typeof window.DonateManager.isPlayerOne === 'function' && window.DonateManager.isPlayerOne());
+            // 防锁死策略：头号玩家已激活，或本地已配置多于 1 个槽位时均展示切换 Tab；飞牛统一网关下始终隐藏
+            const showTabs = !this.isFnosGatewayEnv() && (isPaid || configuredCount > 1);
+
+            if (container) {
+                container.classList.toggle('hidden', !showTabs);
+                container.classList.toggle('inline-flex', showTabs);
+                if (showTabs) {
+                    const indicator = document.getElementById('serverSlotIndicator');
+                    if (indicator) {
+                        indicator.style.transform = `translateX(${this.editingSlot * 100}%)`;
+                    }
+                    container.querySelectorAll('[data-slot]').forEach(btn => {
+                        const idx = parseInt(btn.dataset.slot, 10);
+                        const isEditing = idx === this.editingSlot;
+                        const isActive = idx === this.activeSlot;
+                        const isFilled = !!(slots[idx] && slots[idx].token);
+
+                        btn.classList.remove(
+                            'text-primary', 'bg-white/10', 'text-white/90', 'text-white/40',
+                            'hover:text-white', 'hover:text-white/75'
+                        );
+
+                        if (isEditing) {
+                            btn.classList.add('text-primary');
+                        } else if (isActive) {
+                            btn.classList.add('bg-white/10', 'text-white/90', 'hover:text-white');
+                        } else if (isFilled) {
+                            btn.classList.add('text-white/90', 'hover:text-white');
+                        } else {
+                            btn.classList.add('text-white/40', 'hover:text-white/75');
+                        }
+
+                        btn.textContent = String(idx + 1);
+                        btn.setAttribute('aria-pressed', isEditing ? 'true' : 'false');
+                        btn.title = isActive
+                            ? `服务器 ${idx + 1}（当前使用）`
+                            : (isFilled ? `服务器 ${idx + 1}（已配置）` : `服务器 ${idx + 1}（未配置）`);
+                    });
+                }
+            }
+
+            const saveBtn = document.getElementById('saveConfigBtn');
+            if (saveBtn) {
+                const isSwitching = showTabs && this.editingSlot !== this.activeSlot;
+                saveBtn.textContent = isSwitching ? '保存并切换' : '保存';
+            }
         }
 
         loadConfig() {
@@ -37,11 +341,16 @@
             app.config.autoplay = localStorage.getItem(this.keyPrefix + '_autoplay') !== 'false';
             if (app.dom.configShortDrama) app.config.shortDrama = localStorage.getItem('emby_shortdrama') === 'true';
             app.config.deleteMode = localStorage.getItem('emby_delete_mode') === 'true';
-            app.config.fnOS = localStorage.getItem('emby_fnOS') === 'true';
+            app.config.serverType = EmbyXCommon.getServerType();
+            app.config.fnOS = (app.config.serverType === 'fnos');
             app.config.serverId = localStorage.getItem('emby_server_id') || '';
-            // 账号级删除权限（登录时由服务端 Policy / /api/me 解析落库）
+            // 账号级删除权限（登录时由服务端 Policy / /api/me 统一落库至 emby_can_delete）
             app.config.canDelete = localStorage.getItem('emby_can_delete') === 'true';
-            app.config.openlistCanRemove = localStorage.getItem('openlist_can_remove') === 'true';
+
+            // 同步当前激活槽位快照
+            this.activeSlot = this.getActiveSlot();
+            this.editingSlot = this.activeSlot;
+            this._syncCurrentSlotFromActiveStorage();
 
             // 生成或读取设备唯一 ID
             if (!localStorage.getItem('emby_device_id')) {
@@ -89,6 +398,7 @@
 
             // 基于配置同步 UI
             this.syncDeleteBtnVisibility();
+            this.syncServerSlotsUI();
             // 删除开关打开时才回查一次账号权限（服务端授权可能晚于登录）
             if (app.config.deleteMode) this.refreshDeletePermission();
             if (app.dom.playModeBtn) {
@@ -115,18 +425,19 @@
          * 密码框回显：已登录时用等长掩码占位，并标记 masked，
          * 用户一旦输入就清除该标记，保存时据此判断「密码是否真的被改过」。
          */
-        _syncPwdPlaceholder() {
+        _syncPwdPlaceholder(explicitHasToken = null, explicitPwdLen = null) {
             const app = this.app;
             const pwdEl = app && app.dom && app.dom.configPwd;
             if (!pwdEl) return;
-            const pwdLen = parseInt(localStorage.getItem('emby_pwd_len') || '0');
-            if (app.config.token && pwdLen > 0) {
+            const hasToken = explicitHasToken !== null ? explicitHasToken : !!(app && app.config && app.config.token);
+            const pwdLen = explicitPwdLen !== null ? explicitPwdLen : (parseInt(localStorage.getItem('emby_pwd_len') || '0', 10) || 0);
+            if (hasToken && pwdLen > 0) {
                 pwdEl.value = '*'.repeat(pwdLen);
                 pwdEl.dataset.masked = '1';
             } else {
                 pwdEl.value = '';
                 delete pwdEl.dataset.masked;
-                if (!app.config.token) localStorage.removeItem('emby_pwd_len');
+                if (explicitHasToken === null && !hasToken) localStorage.removeItem('emby_pwd_len');
             }
             if (!pwdEl._maskBound) {
                 pwdEl.addEventListener('input', () => { delete pwdEl.dataset.masked; });
@@ -177,9 +488,15 @@
                 const res = await fetch(base + 'api/fnos/oauth-config');
                 if (!res.ok) return;
                 const config = await res.json();
-                if (!config.is_gateway || !config.oauth_url) return;
+                if (!config.is_gateway || (!config.app_id && !config.oauth_url)) return;
 
-                this._fnosOAuthUrl = config.oauth_url;
+                if (config.app_id) {
+                    const origin = window.location.origin;
+                    const redirectUri = origin + base + 'oauth/callback';
+                    this._fnosOAuthUrl = `${origin}/signin?client_id=${encodeURIComponent(config.app_id)}&app_name=EmbyX&client_name=EmbyX&redirect_uri=${encodeURIComponent(redirectUri)}`;
+                } else {
+                    this._fnosOAuthUrl = config.oauth_url;
+                }
                 const box = document.getElementById('fnosOAuthBox');
                 const titleEl = document.getElementById('fnosOAuthTitle');
                 if (box) {
@@ -195,18 +512,9 @@
         }
 
         openFnosOAuth(oauthUrl) {
-            const width = 520;
-            const height = 650;
-            const left = Math.max(0, (window.screen.width - width) / 2);
-            const top = Math.max(0, (window.screen.height - height) / 2);
-            const popup = window.open(
-                oauthUrl,
-                'fnos_oauth',
-                `width=${width},height=${height},top=${top},left=${left},menubar=no,toolbar=no,location=no,status=no,resizable=yes`
-            );
-            // WebView 拦截弹窗时 window.open 返回 null，改为整页跳转，回调页会带 code 返回
-            if (!popup) window.location.href = oauthUrl;
-            return popup;
+            // 统一走当前页跳转，避免移动端/WebView 弹出无法关闭的新标签页
+            window.location.href = oauthUrl;
+            return null;
         }
 
         async handleFnosOAuthCode(code) {
@@ -232,19 +540,24 @@
                 const serverUrl = window.location.origin + cleanPath;
                 const userId = (data.SessionInfo && data.SessionInfo.UserId) || (data.User && data.User.Id) || '1';
                 const userName = (data.User && data.User.Name) || 'fnos_user';
+                const serverId = data.ServerId || (data.User && data.User.ServerId) || (data.SessionInfo && data.SessionInfo.ServerId) || '';
+                const canDelete = this._resolvePolicy(data && data.User && data.User.Policy);
 
-                localStorage.setItem('emby_server', serverUrl);
-                localStorage.setItem('emby_user', userName);
-                localStorage.setItem('emby_token', data.AccessToken);
-                localStorage.setItem('emby_uid', userId);
-                localStorage.setItem('emby_fnOS', 'true');
-                localStorage.setItem('emby_static', 'true');
-                localStorage.setItem('emby_pwd_len', '0');
-
-                localStorage.removeItem('emby_views_cache');
-                localStorage.removeItem('emby_favorites');
-                localStorage.removeItem('emby_lib_id');
-                localStorage.removeItem('emby_lib_type');
+                const targetIdx = this.getActiveSlot();
+                const slots = this.getSlots();
+                slots[targetIdx] = {
+                    type: 'fnos',
+                    url: serverUrl,
+                    user: userName,
+                    token: data.AccessToken,
+                    userId,
+                    targetId: serverId,
+                    pwdLen: 0,
+                    canDelete,
+                    openlist: null,
+                    lib: { videoId: '', videoType: '', picId: '', picType: '' }
+                };
+                this.applySlotToActiveStorage(targetIdx, slots);
 
                 app.showToast('✅ 飞牛影视授权成功，正在加载...', 2000);
                 setTimeout(() => location.reload(), 800);
@@ -280,25 +593,55 @@
             const { server: normalizedServer, isAutoFilled, candidates } = EmbyXCommon.normalizeServerUrl(server);
             server = normalizedServer;
 
+            const slots = this.getSlots();
+            const targetIdx = this.editingSlot;
+            const slotSwitched = targetIdx !== this.activeSlot;
+            const baseSlot = slots[targetIdx] || (targetIdx === this.activeSlot && app.config.token ? {
+                type: EmbyXCommon.getServerType(),
+                url: app.config.server,
+                user: app.config.user,
+                token: app.config.token,
+                userId: app.config.userId,
+                targetId: app.config.serverId,
+                pwdLen: parseInt(localStorage.getItem('emby_pwd_len') || '0', 10) || 0,
+                canDelete: app.config.canDelete,
+                openlist: EmbyXCommon.getServerType() === 'openlist' ? this._readOpenListSnapshot() : null,
+                lib: this._readActiveLibSnapshot()
+            } : null);
+
+            // 认证失败时用于还原活跃槽位可能被探测过程改写的键
+            const backupBeforeAuth = {
+                embyx_server_type: localStorage.getItem('embyx_server_type'),
+                openlist_origin: localStorage.getItem('openlist_origin'),
+                openlist_base_path: localStorage.getItem('openlist_base_path'),
+                openlist_token: localStorage.getItem('openlist_token'),
+                openlist_dir_pwd: localStorage.getItem('openlist_dir_pwd')
+            };
+
             try {
-                const pwdLen = parseInt(localStorage.getItem('emby_pwd_len') || '0');
+                const basePwdLen = baseSlot ? (baseSlot.pwdLen || 0) : 0;
                 // 密码框仍是回显掩码（用户没动过）才视为「未修改密码」
                 const isMasked = !!(pwdEl && pwdEl.dataset.masked === '1' && /^\*+$/.test(pwd));
-                const isUnchangedPwd = isMasked || (pwd === '' && pwdLen === 0);
+                const isUnchangedPwd = isMasked || (pwd === '' && basePwdLen === 0);
                 // 身份比较对尾斜杠不敏感，避免 OpenList 根路径 / 历史脏数据导致误判
                 const trimSlash = (s) => String(s || '').replace(/\/+$/, '');
-                const identityChanged = trimSlash(app.config.server) !== trimSlash(server) || app.config.user !== user;
+                const identityChanged = !baseSlot || trimSlash(baseSlot.url) !== trimSlash(server) || (baseSlot.user || '') !== user;
 
                 // 掩码状态下不猜密码：身份已变或缺 Token 时要求重输，不发无效认证
-                if (isMasked && (identityChanged || !app.config.token)) {
+                if (isMasked && (identityChanged || !baseSlot?.token)) {
                     app.showToast('❌ 服务器或账号已变更，请重新输入密码');
-                    return null; // 页面据此判断「未保存」
+                    return null;
                 }
 
-                const isSameLogin = isUnchangedPwd && app.config.token && !identityChanged;
+                const isSameSlotLogin = isUnchangedPwd && !!(baseSlot && baseSlot.token) && !identityChanged;
                 let sourceChanged = false;
 
-                if (!isSameLogin) {
+                if (isSameSlotLogin) {
+                    if (slotSwitched) {
+                        this.applySlotToActiveStorage(targetIdx, slots);
+                        sourceChanged = true;
+                    }
+                } else {
                     const auth = await EmbyXCommon.authenticate({
                         server,
                         user,
@@ -310,25 +653,43 @@
                         candidates
                     });
 
-                    const { data, userId, fnOS, serverType, finalServer } = auth;
+                    const { data, userId, serverType, finalServer } = auth;
                     server = finalServer;
-                    const serverId = data.ServerId || (data.User && data.User.ServerId) || (data.SessionInfo && data.SessionInfo.ServerId) || (app.config.server === server ? app.config.serverId : '') || '';
-                    sourceChanged = app.config.server !== server || app.config.user !== user || app.config.userId !== userId || (app.config.serverId && app.config.serverId !== serverId);
-
-                    localStorage.setItem('emby_server_id', serverId);
-                    if (serverType) localStorage.setItem('embyx_server_type', serverType);
-                    localStorage.setItem('emby_server', server);
-                    localStorage.setItem('emby_user', user);
-                    localStorage.setItem('emby_token', data.AccessToken);
-                    localStorage.setItem('emby_uid', userId);
+                    const resolvedType = serverType || 'emby';
+                    const serverId = data.ServerId || (data.User && data.User.ServerId) || (data.SessionInfo && data.SessionInfo.ServerId) || (baseSlot && trimSlash(baseSlot.url) === trimSlash(server) ? baseSlot.targetId : '') || '';
+                    sourceChanged = slotSwitched || !baseSlot || trimSlash(baseSlot.url) !== trimSlash(server) || (baseSlot.user || '') !== user || (baseSlot.userId || '') !== userId || (baseSlot.targetId && baseSlot.targetId !== serverId);
 
                     // 账号删除权限：Emby/Jellyfin 取登录响应的 User.Policy，OpenList 反查 /api/me
-                    const canDelete = await this.resolveDeletePermission(serverType, data);
-                    localStorage.setItem('emby_can_delete', canDelete ? 'true' : 'false');
-                    app.config = { ...app.config, server, user, token: data.AccessToken, userId, serverId, serverType, fnOS, canDelete };
-
+                    const canDelete = await this.resolveDeletePermission(resolvedType, data);
                     const newPwdLen = pwd.length;
-                    localStorage.setItem('emby_pwd_len', newPwdLen);
+                    const openlistSnapshot = resolvedType === 'openlist' ? this._readOpenListSnapshot() : null;
+
+                    slots[targetIdx] = {
+                        type: resolvedType,
+                        url: server,
+                        user,
+                        token: data.AccessToken,
+                        userId,
+                        targetId: serverId,
+                        pwdLen: newPwdLen,
+                        canDelete,
+                        openlist: openlistSnapshot,
+                        lib: sourceChanged ? { videoId: '', videoType: '', picId: '', picType: '' } : (baseSlot?.lib || this._readActiveLibSnapshot())
+                    };
+
+                    this.applySlotToActiveStorage(targetIdx, slots);
+                    app.config = {
+                        ...app.config,
+                        server,
+                        user,
+                        token: data.AccessToken,
+                        userId,
+                        serverId,
+                        serverType: resolvedType,
+                        fnOS: resolvedType === 'fnos',
+                        canDelete
+                    };
+
                     if (pwdEl) {
                         pwdEl.value = newPwdLen > 0 ? '*'.repeat(newPwdLen) : '';
                         if (newPwdLen > 0) pwdEl.dataset.masked = '1';
@@ -336,19 +697,19 @@
                     }
                 }
 
-                this.savePrefs({ playQuality, isStatic, autoplay, shortDrama, deleteMode, fnOS: app.config.fnOS });
+                this.savePrefs({ playQuality, autoplay, shortDrama, deleteMode });
                 if (typeof app.savePageConfig === 'function') app.savePageConfig();
                 app.config = { ...app.config, playQuality, useStatic: isStatic, autoplay, shortDrama, deleteMode };
                 this.syncDeleteBtnVisibility();
 
-                if (sourceChanged) {
-                    localStorage.removeItem('emby_views_cache');
-                    localStorage.removeItem('emby_favorites');
-                    localStorage.removeItem(this.keyPrefix + '_lib_id');
-                    localStorage.removeItem(this.keyPrefix + '_lib_type');
-                }
-                return { sourceChanged };
+                const shouldReload = slotSwitched || sourceChanged;
+                return { sourceChanged, shouldReload };
             } catch (e) {
+                // 认证失败时还原可能被探测过程写入的临时键值，避免污染当前活跃服务器
+                Object.entries(backupBeforeAuth).forEach(([k, v]) => {
+                    if (v === null) localStorage.removeItem(k);
+                    else localStorage.setItem(k, v);
+                });
                 console.error('saveConfig error:', e);
                 const status = e?.status;
                 if (status === 401 || status === 'NO_TOKEN') {
@@ -388,26 +749,20 @@
         }
 
         /**
-         * 解析账号删除权限并落库。
+         * 解析账号删除权限（统一由 saveConfig 落盘至 emby_can_delete）。
          * Emby / Jellyfin：User.Policy（见 _resolvePolicy）。
          * OpenList：/api/me 的 permission 第 7 位（128 = PermRemove）。
          */
         async resolveDeletePermission(serverType, data) {
             if (serverType === 'openlist') {
-                let canRemove = false;
                 if (window.OpenListManager && typeof window.OpenListManager.fetchCanRemove === 'function') {
-                    canRemove = await window.OpenListManager.fetchCanRemove();
+                    return !!(await window.OpenListManager.fetchCanRemove());
                 }
-                localStorage.setItem('openlist_can_remove', canRemove ? 'true' : 'false');
-                this.app.config.openlistCanRemove = canRemove;
-                return canRemove;
+                return false;
             }
 
             const policy = data && data.User && data.User.Policy;
-            const canDelete = this._resolvePolicy(policy);
-            localStorage.setItem('openlist_can_remove', 'false');
-            this.app.config.openlistCanRemove = false;
-            return canDelete;
+            return this._resolvePolicy(policy);
         }
 
         /**
@@ -432,6 +787,11 @@
                 const canDelete = this._resolvePolicy(data.Policy);
                 app.config.canDelete = canDelete;
                 localStorage.setItem('emby_can_delete', canDelete ? 'true' : 'false');
+                const slots = this.getSlots();
+                if (slots[this.activeSlot]) {
+                    slots[this.activeSlot].canDelete = canDelete;
+                    this.saveSlots(slots);
+                }
                 this.syncDeleteBtnVisibility();
             } catch (e) {
                 // 静默：网络或鉴权异常时沿用本地缓存
@@ -452,21 +812,51 @@
             app.dom.deleteBtn.style.display = visible ? 'flex' : 'none';
         }
 
-        // 统一落盘公共偏好；页面私有键（pic 的轮播/杂志模式）由页面钩子 savePageConfig 自行处理
-        savePrefs({ playQuality, isStatic, autoplay, shortDrama, deleteMode, fnOS }) {
+        // 统一落盘公共偏好；锁定控件不覆盖已存偏好；页面私有键由 savePageConfig 处理
+        savePrefs({ playQuality, autoplay, shortDrama, deleteMode }) {
             localStorage.setItem(this.keyPrefix + '_autoplay', autoplay);
             const dom = (this.app && this.app.dom) || {};
-            if (dom.configPlayQuality) {
+            if (dom.configPlayQuality && !dom.configPlayQuality.disabled) {
                 localStorage.setItem('emby_play_quality', playQuality);
-                localStorage.setItem('emby_static', isStatic);
             }
-            if (dom.configShortDrama) localStorage.setItem('emby_shortdrama', shortDrama);
+            if (dom.configShortDrama && !dom.configShortDrama.disabled) {
+                localStorage.setItem('emby_shortdrama', shortDrama);
+            }
             localStorage.setItem('emby_delete_mode', deleteMode);
-            if (fnOS) localStorage.setItem('emby_fnOS', 'true');
-            else localStorage.removeItem('emby_fnOS');
         }
 
         async resetConfig() {
+            const slots = this.getSlots();
+            const configuredCount = this.getConfiguredSlotCount(slots);
+            const isSecondarySlot = this.editingSlot !== this.activeSlot;
+
+            // 多服务器模式下（已配置多个槽位，或正在编辑非活跃槽位），优先只清空当前槽位
+            if (configuredCount > 1 || isSecondarySlot) {
+                const slotNum = this.editingSlot + 1;
+                if (!slots[this.editingSlot]) {
+                    this.selectSlot(this.editingSlot);
+                    return;
+                }
+                if (!confirm(`确定要清除服务器 ${slotNum} 的配置吗？`)) return;
+
+                const wasActive = this.editingSlot === this.activeSlot;
+                slots[this.editingSlot] = null;
+                this.saveSlots(slots);
+
+                if (wasActive) {
+                    const nextIdx = slots.findIndex(s => s && s.url && s.token);
+                    if (nextIdx !== -1) {
+                        this.applySlotToActiveStorage(nextIdx, slots);
+                        location.reload();
+                        return;
+                    }
+                } else {
+                    this.selectSlot(this.editingSlot);
+                    if (this.app?.showToast) this.app.showToast(`已清除服务器 ${slotNum}`);
+                    return;
+                }
+            }
+
             if (confirm('确定要重置所有配置吗？')) {
                 try {
                     if (window.DonateManager) {

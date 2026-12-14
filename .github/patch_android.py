@@ -66,7 +66,8 @@ extra_perms = [
     '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
     '    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />',
     '    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />',
-    '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />'
+    '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
+    '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
 ]
 for perm in extra_perms:
     perm_name = perm.split('"')[1]
@@ -131,6 +132,23 @@ if "android.permission.POST_NOTIFICATIONS" not in manifest:
 with open(manifest_path, "w", encoding="utf-8") as f:
     f.write(manifest)
 print("  Patched AndroidManifest.xml")
+
+# 确保 FileProvider 的 file_paths.xml 包含 updates 缓存目录（供应用内更新安装使用）
+os.makedirs("android/app/src/main/res/xml", exist_ok=True)
+file_paths_xml = "android/app/src/main/res/xml/file_paths.xml"
+updates_cache_entry = '    <cache-path name="updates" path="updates/" />'
+if os.path.exists(file_paths_xml):
+    with open(file_paths_xml, "r", encoding="utf-8") as f:
+        fp_content = f.read()
+    if 'path="updates/"' not in fp_content:
+        fp_content = fp_content.replace("</paths>", f"{updates_cache_entry}\n</paths>")
+        with open(file_paths_xml, "w", encoding="utf-8") as f:
+            f.write(fp_content)
+        print("  Patched res/xml/file_paths.xml with updates cache-path")
+else:
+    with open(file_paths_xml, "w", encoding="utf-8") as f:
+        f.write(f'<?xml version="1.0" encoding="utf-8"?>\n<paths>\n{updates_cache_entry}\n</paths>\n')
+    print("  Generated res/xml/file_paths.xml")
 
 # ── 3. MainActivity.java 补丁 ────────────────────────────────────────────────
 main_activity_path = f"android/app/src/main/java/{PKG_PATH}/MainActivity.java"
@@ -209,11 +227,20 @@ public class MainActivity extends BridgeActivity {
         // 1. 保持屏幕常亮
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        // 检查并申请 Android 13+ 通知权限 (POST_NOTIFICATIONS)
+        // 运行时权限统一申请：Android 13+ 通知权限 + Android 17+ 本地网络权限
+        java.util.ArrayList<String> perms = new java.util.ArrayList<>();
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
+                perms.add(android.Manifest.permission.POST_NOTIFICATIONS);
             }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 37) {
+            if (checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                perms.add("android.permission.ACCESS_LOCAL_NETWORK");
+            }
+        }
+        if (!perms.isEmpty()) {
+            requestPermissions(perms.toArray(new String[0]), 101);
         }
 
         // 2. 注册原生侧滑/物理返回键手势拦截调度器 (Predictive Back Support)
@@ -308,11 +335,19 @@ public class MainActivity extends BridgeActivity {
                 new EmbyXNativeMediaBridge(this, this.bridge.getWebView()), "EmbyXNativeMedia");
         }
 
+        // 5.1 注入应用内在线更新桥：加速站优先 + 直连回退、流式校验下载与系统安装
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            updaterBridge = new EmbyXUpdaterBridge(
+                this, this.bridge.getWebView(), "__APP_LANG__", "__APP_VER_NAME__", __APP_VER_CODE__);
+            this.bridge.getWebView().addJavascriptInterface(updaterBridge, "EmbyXUpdater");
+        }
+
         // 6. 处理桌面长按快捷方式 (App Shortcuts) 点击事件：清理缓存
         handleIntent(getIntent());
     }
 
     private EmbyXDlnaBridge dlnaBridge;
+    private EmbyXUpdaterBridge updaterBridge;
 
     @Override
     public void onDestroy() {
@@ -322,6 +357,10 @@ public class MainActivity extends BridgeActivity {
         if (dlnaBridge != null) {
             dlnaBridge.shutdown();
             dlnaBridge = null;
+        }
+        if (updaterBridge != null) {
+            updaterBridge.cancelDownload();
+            updaterBridge = null;
         }
         super.onDestroy();
     }
@@ -459,6 +498,9 @@ main_activity_content = (
     .replace("__PKG_NAME__", PKG_NAME)
     .replace("__EXIT_TOAST__", exit_toast_text)
     .replace("__CACHE_TOAST__", cache_cleared_toast)
+    .replace("__APP_LANG__", LANG)
+    .replace("__APP_VER_NAME__", version_name)
+    .replace("__APP_VER_CODE__", str(version_code))
 )
 
 with open(main_activity_path, "w", encoding="utf-8") as f:
@@ -1348,6 +1390,377 @@ media_bridge_path = f"android/app/src/main/java/{PKG_PATH}/EmbyXNativeMediaBridg
 with open(media_bridge_path, "w", encoding="utf-8") as f:
     f.write(media_bridge_content)
 print("  Generated EmbyXNativeMediaBridge.java")
+
+# ── 3.4 EmbyXUpdaterBridge.java：APK 应用内检查更新、流式校验下载与安装 ───────
+updater_bridge_code = r"""package __PKG_NAME__;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import androidx.core.content.FileProvider;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** APK 应用内更新桥，注入名 window.EmbyXUpdater。 */
+public class EmbyXUpdaterBridge {
+    private static final String MANIFEST_URL = "https://github.com/juneix/EmbyX/releases/latest/download/latest.json";
+    private static final String PROXY_PREFIX = "https://gh-proxy.com/";
+    private static final String ALLOWED_APK_PREFIX = "https://github.com/juneix/EmbyX/releases/download/";
+    private static final int TIMEOUT_MS = 10000;
+
+    private final Context context;
+    private final WebView webView;
+    private final String lang;
+    private final String currentVersionName;
+    private final int currentVersionCode;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean cancelled = new AtomicBoolean(false);
+
+    private volatile String pendingApkUrl = "";
+    private volatile long pendingApkSize = 0;
+    private volatile String pendingApkSha256 = "";
+
+    public EmbyXUpdaterBridge(Context context, WebView webView, String lang, String versionName, int versionCode) {
+        this.context = context.getApplicationContext();
+        this.webView = webView;
+        this.lang = (lang != null && !lang.isEmpty()) ? lang : "zh";
+        this.currentVersionName = versionName != null ? versionName : "2.0.0";
+        this.currentVersionCode = versionCode;
+    }
+
+    @JavascriptInterface
+    public void checkUpdate(final boolean manual) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String jsonText = fetchTextWithFallback(MANIFEST_URL);
+                    JSONObject root = new JSONObject(jsonText);
+
+                    String remoteVer = root.optString("version", "").replaceFirst("^v", "");
+                    int remoteCode = root.optInt("version_code", 0);
+                    String publishedAt = root.optString("published_at", "");
+                    String notes = root.optString("notes", "");
+                    String apkUrl = root.optString("apk_url", "");
+                    String apkName = root.optString("apk_name", "");
+                    long apkSize = root.optLong("size", 0);
+                    String apkSha256 = root.optString("sha256", "");
+
+                    JSONObject apks = root.optJSONObject("apks");
+                    if (apks != null) {
+                        JSONObject langObj = apks.optJSONObject(lang);
+                        if (langObj != null) {
+                            if (!langObj.optString("apk_url", "").isEmpty()) apkUrl = langObj.optString("apk_url");
+                            if (!langObj.optString("apk_name", "").isEmpty()) apkName = langObj.optString("apk_name");
+                            if (langObj.optLong("size", 0) > 0) apkSize = langObj.optLong("size");
+                            if (!langObj.optString("sha256", "").isEmpty()) apkSha256 = langObj.optString("sha256");
+                            if (!langObj.optString("notes", "").isEmpty()) notes = langObj.optString("notes");
+                        }
+                    }
+
+                    if (!isValidApkUrl(apkUrl)) {
+                        throw new IllegalArgumentException("Invalid APK URL");
+                    }
+
+                    boolean hasUpdate = isNewerVersion(remoteCode, remoteVer);
+                    if (hasUpdate) {
+                        pendingApkUrl = apkUrl;
+                        pendingApkSize = apkSize;
+                        pendingApkSha256 = apkSha256;
+                    }
+
+                    JSONObject payload = new JSONObject();
+                    payload.put("manual", manual);
+                    payload.put("hasUpdate", hasUpdate);
+                    payload.put("version", remoteVer);
+                    payload.put("versionCode", remoteCode);
+                    payload.put("publishedAt", publishedAt);
+                    payload.put("notes", notes);
+                    payload.put("apkName", apkName);
+                    payload.put("size", apkSize);
+                    emit("checkResult", payload);
+                } catch (Exception e) {
+                    try {
+                        JSONObject payload = new JSONObject();
+                        payload.put("manual", manual);
+                        payload.put("error", "en".equals(lang) ? "Failed to check updates" : "检查更新失败，请检查网络");
+                        emit("checkResult", payload);
+                    } catch (Exception ignored) {}
+                }
+            }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void startDownload() {
+        final String targetUrl = pendingApkUrl;
+        final long expectedSize = pendingApkSize;
+        final String expectedSha = pendingApkSha256;
+        if (!isValidApkUrl(targetUrl)) {
+            emitError("en".equals(lang) ? "Invalid download URL" : "无效的下载地址");
+            return;
+        }
+        cancelled.set(false);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                File dir = new File(context.getCacheDir(), "updates");
+                if (!dir.exists()) dir.mkdirs();
+                File partFile = new File(dir, "app-update.apk.part");
+                File apkFile = new File(dir, "app-update.apk");
+
+                String[] candidates = new String[] { PROXY_PREFIX + targetUrl, targetUrl };
+                Exception lastErr = null;
+                for (int i = 0; i < candidates.length; i++) {
+                    if (cancelled.get()) {
+                        deleteQuietly(partFile);
+                        return;
+                    }
+                    try {
+                        downloadAndVerify(candidates[i], partFile, expectedSize, expectedSha);
+                        if (apkFile.exists()) apkFile.delete();
+                        if (!partFile.renameTo(apkFile)) {
+                            throw new IllegalStateException("Rename failed");
+                        }
+                        JSONObject done = new JSONObject();
+                        done.put("total", apkFile.length());
+                        emit("downloadComplete", done);
+                        installDownloadedApk();
+                        return;
+                    } catch (Exception e) {
+                        deleteQuietly(partFile);
+                        lastErr = e;
+                        if (cancelled.get()) return;
+                    }
+                }
+                emitError("en".equals(lang)
+                    ? "Network or verification failed, cache cleared, please retry"
+                    : "网络问题或校验失败，已清理缓存，请重试");
+            }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void cancelDownload() {
+        cancelled.set(true);
+    }
+
+    @JavascriptInterface
+    public void installDownloadedApk() {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                File apkFile = new File(new File(context.getCacheDir(), "updates"), "app-update.apk");
+                if (!apkFile.exists()) {
+                    emitError("en".equals(lang) ? "APK file missing" : "安装包不存在，请重新下载");
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.getPackageManager().canRequestPackageInstalls()) {
+                    emit("installPermissionRequired", new JSONObject());
+                    try {
+                        Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + context.getPackageName()));
+                        permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        context.startActivity(permIntent);
+                    } catch (Exception ignored) {}
+                    return;
+                }
+                try {
+                    Uri contentUri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", apkFile);
+                    Intent intent = new Intent(Intent.ACTION_VIEW);
+                    intent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(intent);
+                } catch (Exception e) {
+                    emitError("en".equals(lang) ? "Failed to launch installer" : "调起系统安装器失败");
+                }
+            }
+        });
+    }
+
+    private String fetchTextWithFallback(String rawUrl) throws Exception {
+        String[] urls = new String[] { PROXY_PREFIX + rawUrl, rawUrl };
+        Exception last = null;
+        for (int i = 0; i < urls.length; i++) {
+            HttpURLConnection conn = null;
+            try {
+                conn = openConnection(urls[i]);
+                int code = conn.getResponseCode();
+                if (code != HttpURLConnection.HTTP_OK) {
+                    throw new IllegalStateException("HTTP " + code);
+                }
+                InputStream in = conn.getInputStream();
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                int total = 0;
+                while ((n = in.read(buf)) != -1) {
+                    total += n;
+                    if (total > 512 * 1024) throw new IllegalStateException("Manifest too large");
+                    out.write(buf, 0, n);
+                }
+                return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                last = e;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        throw last != null ? last : new IllegalStateException("Manifest fetch failed");
+    }
+
+    private void downloadAndVerify(String urlStr, File partFile, long expectedSize, String expectedSha) throws Exception {
+        deleteQuietly(partFile);
+        HttpURLConnection conn = null;
+        FileOutputStream fos = null;
+        InputStream in = null;
+        try {
+            conn = openConnection(urlStr);
+            int code = conn.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new IllegalStateException("HTTP " + code);
+            }
+            long total = expectedSize > 0 ? expectedSize : conn.getContentLengthLong();
+            in = conn.getInputStream();
+            fos = new FileOutputStream(partFile);
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+
+            byte[] buf = new byte[16384];
+            long downloaded = 0;
+            long lastEmit = 0;
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                if (cancelled.get()) throw new IllegalStateException("Cancelled");
+                downloaded += n;
+                if (expectedSize > 0 && downloaded > expectedSize) {
+                    throw new IllegalStateException("Size exceeded");
+                }
+                fos.write(buf, 0, n);
+                md.update(buf, 0, n);
+
+                long now = System.currentTimeMillis();
+                if (now - lastEmit >= 150) {
+                    lastEmit = now;
+                    int pct = total > 0 ? (int) Math.min(99, (downloaded * 100L) / total) : 0;
+                    JSONObject prog = new JSONObject();
+                    prog.put("percent", pct);
+                    prog.put("downloaded", downloaded);
+                    prog.put("total", total);
+                    emit("downloadProgress", prog);
+                }
+            }
+            fos.flush();
+
+            if (expectedSize > 0 && downloaded != expectedSize) {
+                throw new IllegalStateException("Size mismatch");
+            }
+            if (expectedSha != null && !expectedSha.isEmpty()) {
+                String actualSha = bytesToHex(md.digest());
+                if (!actualSha.equalsIgnoreCase(expectedSha.trim())) {
+                    throw new IllegalStateException("SHA-256 mismatch");
+                }
+            }
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception ignored) {}
+            try { if (fos != null) fos.close(); } catch (Exception ignored) {}
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private HttpURLConnection openConnection(String urlStr) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(TIMEOUT_MS);
+        conn.setReadTimeout(TIMEOUT_MS);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("Accept-Encoding", "identity");
+        conn.setRequestProperty("User-Agent", "EmbyX-Android-Updater");
+        return conn;
+    }
+
+    private boolean isValidApkUrl(String url) {
+        return url != null
+            && url.startsWith(ALLOWED_APK_PREFIX)
+            && url.toLowerCase(Locale.ROOT).endsWith(".apk");
+    }
+
+    private boolean isNewerVersion(int remoteCode, String remoteVer) {
+        if (remoteCode > 0 && currentVersionCode > 0) {
+            return remoteCode > currentVersionCode;
+        }
+        int[] r = parseSemver(remoteVer);
+        int[] c = parseSemver(currentVersionName);
+        for (int i = 0; i < 3; i++) {
+            if (r[i] != c[i]) return r[i] > c[i];
+        }
+        return false;
+    }
+
+    private int[] parseSemver(String v) {
+        int[] out = new int[] { 0, 0, 0 };
+        if (v == null) return out;
+        String[] parts = v.replaceFirst("^v", "").split("\\.");
+        for (int i = 0; i < Math.min(3, parts.length); i++) {
+            try {
+                out[i] = Integer.parseInt(parts[i].replaceAll("[^0-9].*$", ""));
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private String bytesToHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (int i = 0; i < bytes.length; i++) {
+            sb.append(String.format(Locale.ROOT, "%02x", bytes[i] & 0xff));
+        }
+        return sb.toString();
+    }
+
+    private void deleteQuietly(File f) {
+        try { if (f != null && f.exists()) f.delete(); } catch (Exception ignored) {}
+    }
+
+    private void emitError(String msg) {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("error", msg);
+            emit("downloadError", obj);
+        } catch (Exception ignored) {}
+    }
+
+    private void emit(final String eventName, final JSONObject payload) {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (webView != null) {
+                    String js = "window.__embyxUpdaterEvent && window.__embyxUpdaterEvent('"
+                        + eventName + "', " + payload.toString() + ");";
+                    webView.evaluateJavascript(js, null);
+                }
+            }
+        });
+    }
+}
+"""
+updater_bridge_content = updater_bridge_code.replace("__PKG_NAME__", PKG_NAME)
+updater_bridge_path = f"android/app/src/main/java/{PKG_PATH}/EmbyXUpdaterBridge.java"
+with open(updater_bridge_path, "w", encoding="utf-8") as f:
+    f.write(updater_bridge_content)
+print("  Generated EmbyXUpdaterBridge.java")
 
 # ── 4. EmbyXDreamService.java ───────────────────────────────────────────────
 # 屏保服务使用 Android DreamService，内嵌 WebView 加载本地 index.html，读取 localStorage 中 Emby 配置自动播放

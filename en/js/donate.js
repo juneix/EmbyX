@@ -15,6 +15,7 @@
 
 (function () {
     const _eggProofs = Object.create(null);
+    const _limitExceededTargets = Object.create(null);
     const _cloudCheckPromises = new Map();
     const _cloudFetch = window.fetch.bind(window);
     const _cloudEncode = encodeURIComponent;
@@ -123,6 +124,9 @@
                 btn.className = 'absolute right-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-md text-xs font-bold active:scale-95 transition-all shadow';
                 if (targetId && targetId.startsWith('openlist-unbound-') && err) {
                     err.textContent = 'OpenList server ID is not bound. Please login once with an admin account to initialize it.';
+                    err.classList.remove('hidden');
+                } else if (targetId && _limitExceededTargets[targetId] && err) {
+                    err.textContent = '⚠️ Too many active devices. Please do not share.';
                     err.classList.remove('hidden');
                 }
             }
@@ -307,6 +311,57 @@
             }
         }
 
+        async resolveServerVersion(srv) {
+            const server = (localStorage.getItem('emby_server') || '').replace(/\/+$/, '');
+            if (!srv || !server) return '';
+            const key = `${srv}|${server}`;
+            try {
+                const cached = JSON.parse(localStorage.getItem('embyx_srv_ver') || 'null');
+                if (cached && cached.k === key && cached.v) return cached.v;
+            } catch (e) {}
+            const get = async (url) => {
+                const r = await fetch(url, { signal: AbortSignal.timeout(1000) });
+                return r.ok ? r.json() : null;
+            };
+            let ver = '';
+            try {
+                if (srv === 'fnos') {
+                    ver = (await get(`${server}/v/api/v1/sys/version`))?.data?.version || '';
+                } else if (srv === 'openlist') {
+                    const v = (await get(`${new URL(server).origin}/api/public/settings`))?.data?.version || '';
+                    ver = (String(v).match(/\d+\.\d+(?:\.\d+)?/) || [''])[0];
+                } else {
+                    const paths = srv === 'jellyfin' ? ['/System/Info/Public'] : ['/emby/System/Info/Public', '/System/Info/Public'];
+                    for (const p of paths) {
+                        ver = (await get(`${server}${p}`))?.Version || '';
+                        if (ver) break;
+                    }
+                }
+            } catch (e) {}
+            ver = String(ver);
+            if (ver) {
+                try { localStorage.setItem('embyx_srv_ver', JSON.stringify({ k: key, v: ver })); } catch (e) {}
+            }
+            return ver;
+        }
+
+        detectClientType() {
+            try {
+                if (window.EmbyXCommon && typeof EmbyXCommon.isApkEnv === 'function' && EmbyXCommon.isApkEnv()) return 'apk';
+                const path = window.location?.pathname || '';
+                const ua = navigator.userAgent || '';
+                if (path.includes('/app/juneix-embyx')) {
+                    return /Mobile|Android|iPhone|iPad|Trim/i.test(ua) ? 'fnos-app' : 'fnos-web';
+                }
+                if (window.EmbyXCommon && typeof EmbyXCommon.isStandalonePwa === 'function' && EmbyXCommon.isStandalonePwa()) return 'pwa';
+                if (/Edg\//i.test(ua)) return 'edge';
+                if (/Firefox\//i.test(ua)) return 'firefox';
+                if (/Chrome\//i.test(ua) || /CriOS\//i.test(ua)) return 'chrome';
+                if (/Safari\//i.test(ua)) return 'safari';
+            } catch (e) {}
+            return 'other';
+        }
+
         async checkCloudEggStatus() {
             const targetId = this.getCurrentTargetId();
             if (!targetId) return false;
@@ -328,20 +383,45 @@
                 const request = (async () => {
                     let verified = false;
                     try {
-                        const checkUrl = `${this.API_CHECK_URL}?app=embyx&target_id=${_cloudEncode(targetId)}`;
+                        const deviceId = localStorage.getItem('emby_device_id') || window.app?.config?.deviceId || '';
+                        const clientType = this.detectClientType();
+                        const appVer = window.app?.config?.appVersion || '';
+                        const srv = (window.EmbyXCommon && typeof EmbyXCommon.getServerType === 'function' ? EmbyXCommon.getServerType() : '') || '';
+                        const srvVer = await this.resolveServerVersion(srv);
+                        const lang = (document.documentElement?.lang || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+                        const params = [
+                            'app=embyx',
+                            `target_id=${_cloudEncode(targetId)}`,
+                            deviceId ? `device_id=${_cloudEncode(deviceId)}` : '',
+                            clientType ? `client=${_cloudEncode(clientType)}` : '',
+                            appVer ? `app_ver=${_cloudEncode(appVer)}` : '',
+                            srv ? `srv=${_cloudEncode(srv)}` : '',
+                            srvVer ? `srv_ver=${_cloudEncode(srvVer)}` : '',
+                            `lang=${lang}`
+                        ].filter(Boolean).join('&');
+                        const checkUrl = `${this.API_CHECK_URL}?${params}`;
                         const res = await _cloudFetch(checkUrl, { cache: 'no-store', signal: controller?.signal });
                         const data = await _readCloudJson(res);
                         if (expired) return false;
 
                         verified = res.ok && data.status === 'ok' && data.player_one === true;
                         if (verified) {
+                            delete _limitExceededTargets[targetId];
                             _setEggProof(targetId);
                             if (data.code) {
                                 try {
                                     localStorage.setItem(`_p1_code_${targetId}`, data.code);
                                 } catch (e) {}
                             }
+                        } else if (res.ok && data.status === 'limit_exceeded') {
+                            const firstNotice = !_limitExceededTargets[targetId];
+                            _limitExceededTargets[targetId] = true;
+                            this._clearEggProof(targetId, false);
+                            if (firstNotice && this.getCurrentTargetId() === targetId && window.app && typeof window.app.showToast === 'function') {
+                                window.app.showToast('⚠️ Too many active devices. Please do not share.');
+                            }
                         } else {
+                            delete _limitExceededTargets[targetId];
                             this._clearEggProof(targetId, res.ok);
                         }
                     } catch (e) {
@@ -384,6 +464,9 @@
 
         updateUI() {
             const isP1 = this.isPlayerOne();
+            const formUnlocked = (window.app?.auth && typeof window.app.auth.isEditingSlotUnlocked === 'function')
+                ? window.app.auth.isEditingSlotUnlocked()
+                : isP1;
 
             const playerOneBadge = document.getElementById('playerOneBadge');
             if (playerOneBadge) {
@@ -401,7 +484,7 @@
             const qualityMask = document.getElementById('playQualityLockMask');
 
             if (qualitySelect) {
-                if (isP1) {
+                if (formUnlocked) {
                     qualitySelect.removeAttribute('disabled');
                     qualitySelect.classList.remove('opacity-60', 'cursor-not-allowed');
                     if (qualityLock) qualityLock.classList.add('hidden');
@@ -419,7 +502,7 @@
             const dramaMask = document.getElementById('shortDramaLockMask');
 
             if (dramaCheckbox) {
-                if (isP1) {
+                if (formUnlocked) {
                     dramaCheckbox.removeAttribute('disabled');
                     if (dramaLock) dramaLock.classList.add('hidden');
                     if (dramaMask) dramaMask.classList.add('hidden');
@@ -440,6 +523,10 @@
                 easterEggBtn.classList.remove('hidden');
             }
 
+            if (window.app?.auth && typeof window.app.auth.syncServerSlotsUI === 'function') {
+                window.app.auth.syncServerSlotsUI();
+            }
+
             if (window.lucide && window.lucide.createIcons) {
                 window.lucide.createIcons();
             }
@@ -457,27 +544,23 @@
                 });
             }
 
+            const handleLockedControlClick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (window.app?.auth && window.app.auth.editingSlot !== window.app.auth.activeSlot) {
+                    if (window.app.showToast) window.app.showToast('Please save and switch to this server first to activate Player One');
+                    return;
+                }
+                if (!this.isPlayerOne()) {
+                    this.showDonateModal();
+                }
+            };
+
             const qualityMask = document.getElementById('playQualityLockMask');
-            if (qualityMask) {
-                qualityMask.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (!this.isPlayerOne()) {
-                        this.showDonateModal();
-                    }
-                });
-            }
+            if (qualityMask) qualityMask.addEventListener('click', handleLockedControlClick);
 
             const dramaMask = document.getElementById('shortDramaLockMask');
-            if (dramaMask) {
-                dramaMask.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (!this.isPlayerOne()) {
-                        this.showDonateModal();
-                    }
-                });
-            }
+            if (dramaMask) dramaMask.addEventListener('click', handleLockedControlClick);
 
             const input = document.getElementById('donateCodeInput');
             if (input) {

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>EmbyX - 更新日志</title>
+    <link rel="icon" type="image/png" href="icon.png">
+    <script src="lib/lucide.min.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #000;
+            --ink: #fff;
+            --muted: #9ca3af;
+            --green: #52B54B;
+            --card: rgba(255, 255, 255, 0.07);
+            --border: rgba(255, 255, 255, 0.12);
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            background: var(--bg);
+            color: var(--ink);
+            font: 14px/1.6 "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+        }
+        #wallpaper { position: fixed; inset: 0; z-index: -1; background: #000 center/cover no-repeat; }
+        #wallpaper::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border-bottom: 1px solid rgba(55, 65, 81, 0.5);
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+        .topbar-inner {
+            max-width: 600px;
+            height: 56px;
+            margin: 0 auto;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .back-btn {
+            position: absolute;
+            left: 16px;
+            width: 40px;
+            height: 40px;
+            border: 0;
+            border-radius: 9999px;
+            background: transparent;
+            color: #9ca3af;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .back-btn:active { color: #d1d5db; }
+        .title {
+            font-size: 18px;
+            line-height: 28px;
+            font-weight: 700;
+            margin: 0;
+        }
+        .all-link {
+            position: absolute;
+            right: 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 34px;
+            padding: 0 10px;
+            border-radius: 9999px;
+            border: 1px solid rgba(82, 181, 75, 0.35);
+            background: rgba(82, 181, 75, 0.12);
+            color: var(--green);
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .all-link:active { opacity: 0.8; }
+        .lucide { width: 24px; height: 24px; stroke-width: 2; }
+        .all-link .lucide { width: 15px; height: 15px; }
+        main {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 16px 16px calc(32px + env(safe-area-inset-bottom, 0px));
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px 18px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .ver-wrap { display: inline-flex; align-items: center; gap: 8px; }
+        .ver { font-size: 16px; font-weight: 700; color: var(--ink); }
+        .badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 1px 8px;
+            border-radius: 9999px;
+            background: rgba(82, 181, 75, 0.18);
+            color: var(--green);
+            border: 1px solid rgba(82, 181, 75, 0.35);
+        }
+        .date { font-size: 12px; color: var(--muted); }
+        .sec {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--green);
+            margin: 10px 0 4px;
+        }
+        .sec:first-of-type { margin-top: 0; }
+        ul {
+            margin: 0;
+            padding-left: 18px;
+            color: #d1d5db;
+            font-size: 13px;
+        }
+        li + li { margin-top: 4px; }
+        .footer-tip {
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted);
+            padding-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="wallpaper"></div>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a id="backBtn" class="back-btn" href="./index.html" aria-label="返回">
+                <i data-lucide="chevron-left"></i>
+            </a>
+            <h1 class="title">更新日志</h1>
+            <a class="all-link" href="https://github.com/juneix/EmbyX/releases" target="_blank" rel="noopener noreferrer">
+                <i data-lucide="book-open-text"></i>
+                <span>全部日志</span>
+            </a>
+        </div>
+    </header>
+
+    <main>
+        <article class="card">
+            <div class="card-head">
+                <span class="ver-wrap"><span class="ver">v2.0.0</span><span class="badge">当前版本</span></span>
+                <span class="date">2026-12-12</span>
+            </div>
+            <div class="sec">新增</div>
+            <ul>
+                <li>液态玻璃：全新视觉界面，更精致的交互细节打磨</li>
+                <li>多源接入：支持飞牛影视（一键登录）与 OpenList 网盘播放</li>
+                <li>电视投屏：支持 AirPlay、Chromecast 与 DLNA 投屏</li>
+                <li>STRM 直链：支持 STRM/302 直链播放，轻松接入云盘短剧资源</li>
+                <li>短剧升级：支持文件夹逐层浏览、逐集连播与进度记忆</li>
+                <li>展示优化：新增海报图库模式、NFO 演员筛选</li>
+                <li>PWA 适配：完善 PWA 安装引导，独立全屏应用</li>
+                <li>安卓增强：APK 支持电视投屏、后台播放与系统屏保</li>
+            </ul>
+            <div class="sec">修复</div>
+            <ul>
+                <li>播放兼容：修复 iOS / Safari 黑屏无声，优化直连和转码稳定性</li>
+                <li>流畅体验：优化洗牌随机与页面加载速度，减少卡顿和重复</li>
+                <li>客户端修复：修复安卓手势返回冲突与飞牛媒体库识别问题</li>
+            </ul>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <span class="ver-wrap"><span class="ver">v1.1</span></span>
+                <span class="date">2026-04-21</span>
+            </div>
+            <div class="sec">新增</div>
+            <ul>
+                <li>状态同步：Emby / Jellyfin 控制台同步显示播放状态</li>
+                <li>无限加载：视频流一刷到底，网格视图快速查找视频</li>
+                <li>短剧模式：按文件路径顺序播放并禁用随机，适配短剧</li>
+                <li>智能补全：自动识别并填充 HTTP/S 协议及端口号</li>
+            </ul>
+            <div class="sec">修复</div>
+            <ul>
+                <li>全媒体库支持：修复找不到视频限制，开放所有媒体库</li>
+                <li>随机逻辑优化：重构洗牌算法，每次打开都有新惊喜</li>
+                <li>播放兼容提升：修复 iOS 黑屏问题，优化老旧设备转码</li>
+                <li>视觉细节修复：修复封面模糊溢出等界面问题</li>
+            </ul>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <span class="ver-wrap"><span class="ver">v1.0</span></span>
+                <span class="date">2026-03-08</span>
+            </div>
+            <div class="sec">新增</div>
+            <ul>
+                <li>短视频刷片：上下滑动沉浸播放，支持双击收藏与长按倍速</li>
+                <li>原画直连：高规格片源免转码播放，安卓最高支持 8K AV1</li>
+                <li>封面相册：网格封面墙浏览，支持分页与一键换一批</li>
+                <li>媒体同步：同步 Emby / Jellyfin 媒体库、播放列表与收藏夹</li>
+                <li>多端操控：适配键鼠遥控器，支持 PWA 与 Docker 部署</li>
+            </ul>
+        </article>
+
+        <p class="footer-tip">仅内置最近 5 条版本记录，完整历史请点击右上角「全部日志」</p>
+    </main>
+
+    <script>
+        if (window.lucide) lucide.createIcons();
+        const backBtn = document.getElementById('backBtn');
+        if (backBtn) {
+            backBtn.addEventListener('click', (e) => {
+                if (window.history.length > 1 && document.referrer && document.referrer.startsWith(window.location.origin)) {
+                    e.preventDefault();
+                    window.history.back();
+                }
+            });
+        }
+
+        (() => {
+            const WALLPAPER_SOURCES = [
+                { url: 'https://bing.biturl.top/?resolution=1920&format=json&index=0&mkt=zh-CN', pick: data => data.url },
+                { url: 'https://bingw.jasonzeng.dev/?index=0&format=json', pick: data => data.url }
+            ];
+            const WALLPAPER_KEY = 'embyx-perf-wallpaper';
+            const today = () => new Date().toISOString().slice(0, 10);
+            const preload = (url) => new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => resolve(true);
+                img.onerror = () => resolve(false);
+                img.src = url;
+            });
+            const paint = (url) => {
+                const el = document.getElementById('wallpaper');
+                if (el) el.style.backgroundImage = 'url("' + url + '")';
+            };
+            async function loadWallpaper() {
+                let cached = null;
+                try { cached = JSON.parse(localStorage.getItem(WALLPAPER_KEY) || 'null'); } catch (e) { }
+                if (cached && cached.date === today() && cached.url && await preload(cached.url)) {
+                    paint(cached.url);
+                    return;
+                }
+                for (const source of WALLPAPER_SOURCES) {
+                    try {
+                        const res = await fetch(source.url, { cache: 'no-store' });
+                        if (!res.ok) continue;
+                        const url = source.pick(await res.json());
+                        if (!url || !(await preload(url))) continue;
+                        paint(url);
+                        try { localStorage.setItem(WALLPAPER_KEY, JSON.stringify({ date: today(), url })); } catch (e) { }
+                        return;
+                    } catch (e) { }
+                }
+            }
+            loadWallpaper();
+        })();
+    </script>
+</body>
+</html>

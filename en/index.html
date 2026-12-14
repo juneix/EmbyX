@@ -21,7 +21,7 @@
     <link rel="icon" type="image/png" href="icon.png">
     <link rel="apple-touch-icon" href="icon.png">
 
-    <title>EmbyX</title>
+    <title>EmbyX · Short Video Player</title>
     <!-- 核心第三方依赖库（全本地化同源加载） -->
     <script src="lib/tailwind.min.js" data-cfasync="false"></script>
     <script src="lib/lucide.min.js"></script>
@@ -39,6 +39,7 @@
     <script src="js/cast.js"></script>
     <script src="js/native-media.js"></script>
     <script src="js/stage.js"></script>
+    <script src="js/update.js"></script>
     <script data-cfasync="false">
         tailwind.config = {
             theme: {
@@ -482,6 +483,31 @@
             </div>
         </div>
 
+        <div id="apkUpdateModal"
+            class="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+            <div class="bg-[#18181b] border border-gray-700/80 rounded-2xl w-full max-w-sm p-5 text-white shadow-2xl">
+                <div class="flex items-center justify-between mb-1">
+                    <h3 id="apkUpdateVer" class="text-lg font-bold text-white">New Version</h3>
+                    <span id="apkUpdateDate" class="text-xs text-gray-400"></span>
+                </div>
+                <div id="apkUpdateNotes"
+                    class="mt-3 max-h-48 overflow-y-auto text-xs leading-relaxed text-gray-300 bg-black/40 border border-gray-800 rounded-xl p-3"></div>
+                <div id="apkUpdateProgressWrap" class="hidden mt-4">
+                    <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                        <div id="apkUpdateProgressBar" class="h-full bg-primary transition-all duration-150" style="width:0%"></div>
+                    </div>
+                    <div id="apkUpdateProgressText" class="mt-1.5 text-right text-xs text-gray-400">0%</div>
+                </div>
+                <p id="apkUpdateStatus" class="hidden mt-2 text-xs text-amber-300"></p>
+                <div class="mt-5 flex items-center justify-end gap-2.5">
+                    <button id="apkUpdateCancelBtn" type="button"
+                        class="px-4 py-2 rounded-xl text-sm text-gray-300 bg-white/10 active:bg-white/20">Later</button>
+                    <button id="apkUpdateActionBtn" type="button"
+                        class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-primary active:opacity-85">Update Now</button>
+                </div>
+            </div>
+        </div>
+
         <div id="deleteConfirmModal"
             class="fixed inset-0 z-[60] flex items-center justify-center hidden transition-opacity duration-300">
             <!-- 图层 1：Fullscreen独立背景遮罩 -->
@@ -565,18 +591,31 @@
 
             <div
                 class="absolute top-0 left-0 w-full h-[calc(3.5rem+env(safe-area-inset-top))] border-b border-gray-700/50 bg-black/50 backdrop-blur-sm z-10 pt-[env(safe-area-inset-top)]">
-                <div class="flex items-center justify-center h-14 px-4 relative">
-                    <span class="font-bold text-lg">Profile</span>
-                    <!-- 右上角向下箭头，已将原来的 right-4 改为了 right-5 稍微左移。如感到偏右可改 right-5.5 / right-6 寻找舒适点 -->
+                <div class="flex items-center justify-center h-14 px-4 relative max-w-[680px] mx-auto">
                     <button id="closeProfileBtn"
-                        class="absolute text-gray-400 right-5 w-10 h-10 flex items-center justify-center active:text-gray-300 focusable-item rounded-full">
+                        class="absolute text-gray-400 left-5 w-10 h-10 flex items-center justify-center active:text-gray-300 focusable-item rounded-full"
+                        aria-label="Close Profile">
                         <i data-lucide="chevron-down" class="w-6 h-6"></i>
                     </button>
+                    <span class="font-bold text-lg">Profile</span>
+                    <div class="absolute right-4 flex items-center gap-1">
+                        <button id="apkCheckUpdateBtn" type="button"
+                            class="hidden relative text-gray-400 w-10 h-10 items-center justify-center active:text-gray-300 focusable-item rounded-full"
+                            aria-label="Check for updates">
+                            <i data-lucide="circle-fading-arrow-up" class="w-5 h-5"></i>
+                            <span id="apkUpdateDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500"></span>
+                        </button>
+                        <a id="changelogBtn" href="./update.html"
+                            class="text-gray-400 w-10 h-10 flex items-center justify-center active:text-gray-300 focusable-item rounded-full"
+                            aria-label="Changelog">
+                            <i data-lucide="book-text" class="w-5 h-5"></i>
+                        </a>
+                    </div>
                 </div>
             </div>
 
             <div class="absolute inset-0 overflow-y-auto overflow-x-hidden z-0">
-                <div class="pt-[calc(3.5rem+env(safe-area-inset-top))] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                <div class="pt-[calc(3.5rem+env(safe-area-inset-top))] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-w-[680px] mx-auto">
                     <div class="mb-5 mt-5">
                         <!-- PWA Quick Install Banner (shown only when not installed and outside APK, dismissible) -->
                         <div id="pwaInstallBanner" class="relative z-30 hidden mb-5 p-4 rounded-2xl border border-primary/30 bg-primary/10 backdrop-blur-md transition-all shadow-lg">
@@ -584,8 +623,8 @@
                                 <div class="flex items-center space-x-3 min-w-0">
                                     <img src="img/icon.png" alt="EmbyX" class="w-10 h-10 rounded-xl border border-white/10 bg-black/30 p-1 flex-shrink-0 object-contain">
                                     <div class="min-w-0">
-                                        <div class="text-sm font-bold text-white truncate">Install EmbyX App</div>
-                                        <div class="text-xs text-gray-300 truncate mt-0.5">Dedicated fullscreen window for a smoother experience</div>
+                                        <div class="text-sm font-bold text-white truncate">Add EmbyX Web App</div>
+                                        <div class="text-xs text-gray-300 truncate mt-0.5">Lightweight, works on mobile &amp; desktop</div>
                                     </div>
                                 </div>
                                 <div class="flex items-center space-x-1.5 flex-shrink-0">
@@ -601,9 +640,17 @@
                             </div>
                         </div>
 
-                        <h2 class="text-primary font-bold text-sm mb-5 flex items-center">
-                            <i data-lucide="server" class="w-4 h-4 mr-2"></i>Server Settings
-                        </h2>
+                        <div class="flex items-center justify-between mb-5">
+                            <h2 class="text-primary font-bold text-sm flex items-center">
+                                <i data-lucide="server" class="w-4 h-4 mr-2"></i>Server Settings
+                            </h2>
+                            <div id="serverSlotTabs" class="relative hidden items-center p-0.5 rounded-full bg-black/35 border border-white/10 backdrop-blur-md shadow-[inset_0_1px_1px_rgba(255,255,255,0.12)]" role="group" aria-label="Server Slots">
+                                <span id="serverSlotIndicator" aria-hidden="true" class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-10 rounded-full bg-primary/25 border border-primary/45 shadow-sm transition-transform duration-200 ease-out"></span>
+                                <button type="button" data-slot="0" class="relative z-10 w-10 h-7 rounded-full text-xs font-semibold transition-colors duration-200 active:scale-95 focusable-item flex items-center justify-center">1</button>
+                                <button type="button" data-slot="1" class="relative z-10 w-10 h-7 rounded-full text-xs font-semibold transition-colors duration-200 active:scale-95 focusable-item flex items-center justify-center">2</button>
+                                <button type="button" data-slot="2" class="relative z-10 w-10 h-7 rounded-full text-xs font-semibold transition-colors duration-200 active:scale-95 focusable-item flex items-center justify-center">3</button>
+                            </div>
+                        </div>
                         <!-- 飞牛网关一键授权登录（仅在检测到飞牛统一网关时动态展示） -->
                         <div id="fnosOAuthBox" class="relative z-30 hidden mb-4 p-5 rounded-2xl border border-primary/30 bg-primary/10 backdrop-blur-md transition-all shadow-lg">
                             <div class="flex items-center space-x-2 mb-3">
@@ -787,7 +834,7 @@
                                             class="px-2 py-0.5 bg-primary/20 text-primary text-xs font-bold rounded-full border border-primary/30">v2.0.0</span>
                                         <span id="playerOneBadge" onclick="window.DonateManager?.showDonateModal()" title="Click to view Player One Pass"
                                             class="hidden px-2.5 py-0.5 bg-amber-500/20 text-amber-300 text-xs font-bold rounded-full border border-amber-500/40 items-center gap-1 shadow-sm cursor-pointer active:scale-95 transition-transform">
-                                            <i data-lucide="gem" class="w-3.5 h-3.5"></i>Player One
+                                            <span>💎</span><span>Player One</span>
                                         </span>
                                     </div>
                                     <p style="margin: 4px 0 0 0; font-size: 0.75rem; color: #9ca3af; opacity: 0.6; line-height: 1.625;">Collect the World, Love the Beauty.</p>
@@ -806,49 +853,37 @@
                                 All data stays on your device. Free to use.
                             </div>
 
-                            <div id="accessMethodsSection" class="space-y-2">
-                                <h4 class="text-gray-300">🧩 Access Methods</h4>
-                                <div class="space-y-2 text-xs">
-                                    <div class="relative bg-black/25 p-3 rounded-lg border border-white/5">
-                                        <div class="font-bold text-white mb-0.5 flex items-center justify-between">
-                                            <span>PWA App</span>
-                                            <button type="button" id="pwaCardInstallBtn"
-                                                class="hidden px-2.5 py-0.5 bg-primary/20 hover:bg-primary/30 text-primary text-[11px] font-bold rounded-full border border-primary/30 transition-all active:scale-95 focusable-item">
-                                                Install
-                                            </button>
-                                            <span id="pwaCardInstalledBadge"
-                                                class="hidden px-2 py-0.5 bg-white/10 text-gray-300 text-[11px] font-medium rounded-full border border-white/10">
-                                                Installed
-                                            </span>
+                            <div class="space-y-2">
+                                <h4 class="text-gray-300">📌 Usage Tips</h4>
+                                <div class="grid grid-cols-2 gap-2 text-xs">
+                                    <a href="https://5nav.eu.org" target="_blank"
+                                        class="bg-black/25 hover:bg-black/40 p-3 rounded-lg border border-white/5 hover:border-white/10 transition-all active:scale-[0.98] focusable-item block">
+                                        <div class="font-bold text-white flex items-center justify-between">
+                                            <span>Tutorial</span>
+                                            <i data-lucide="external-link" class="w-3.5 h-3.5 text-gray-500"></i>
                                         </div>
-                                        <div class="text-gray-400">In your browser use "Add to Home Screen / Install App". Works on Android, iOS, HarmonyOS, Win, Mac and Linux.</div>
-                                    </div>
-                                    <div class="bg-black/25 p-3 rounded-lg border border-white/5">
-                                        <div class="font-bold text-white mb-0.5 flex items-center justify-between">
-                                            <span>Standalone Client</span>
-                                            <a href="https://github.com/juneix/EmbyX/releases" target="_blank"
-                                                class="px-2.5 py-0.5 bg-primary/20 hover:bg-primary/30 text-primary text-[11px] font-bold rounded-full border border-primary/30 transition-all active:scale-95 focusable-item inline-flex items-center">
-                                                Download
-                                            </a>
+                                        <div class="text-gray-400 text-[11px] mt-1">Setup &amp; guides</div>
+                                    </a>
+                                    <a href="./perf.html"
+                                        class="bg-black/25 hover:bg-black/40 p-3 rounded-lg border border-white/5 hover:border-white/10 transition-all active:scale-[0.98] focusable-item block">
+                                        <div class="font-bold text-white flex items-center justify-between">
+                                            <span>Performance</span>
+                                            <i data-lucide="external-link" class="w-3.5 h-3.5 text-gray-500"></i>
                                         </div>
-                                        <div class="text-gray-400">Android users can download and install EmbyX.apk. Supports HTTP/HTTPS.</div>
-                                    </div>
+                                        <div class="text-gray-400 text-[11px] mt-1">Device decode guide</div>
+                                    </a>
                                 </div>
-                            </div>
-
-                            <div>
-                                <h4 class="text-gray-300">🧩 Usage Tips</h4>
-                                <ul class="space-y-2 text-gray-400 text-xs mt-2 mb-3">
-                                    <li class="flex items-center">
-                                        <span class="text-primary mr-1.5">📚</span>
-                                        完整使用教程 -> &nbsp;<a href="https://5nav.eu.org" target="_blank" class="text-primary hover:underline">Juneix Vault</a>
-                                    </li>
-                                    <li class="flex items-center">
-                                        <span class="text-primary mr-1.5">🎬</span>
-                                        新设备体验最佳 -> &nbsp;<a href="./perf.html" class="text-primary hover:underline">播放性能参考</a>
-                                    </li>
-                                </ul>
-                                <div class="bg-black/40 rounded-lg overflow-hidden border border-gray-700/50">
+                                <div class="bg-black/25 rounded-lg border border-white/5 overflow-hidden">
+                                    <button type="button" id="shortcutsToggleBtn" aria-expanded="false"
+                                        class="w-full p-3 flex items-center justify-between text-left hover:bg-white/5 transition-colors focusable-item">
+                                        <div>
+                                            <div class="font-bold text-white text-xs">Keyboard Shortcuts</div>
+                                            <div class="text-gray-400 text-[11px] mt-0.5">Keyboard &amp; TV remote controls</div>
+                                        </div>
+                                        <i id="shortcutsToggleIcon" data-lucide="chevron-down"
+                                            class="w-4 h-4 text-gray-400 transition-transform duration-200 flex-shrink-0"></i>
+                                    </button>
+                                    <div id="shortcutsTableWrap" class="hidden border-t border-white/5 bg-black/20">
                                     <table class="w-full text-center text-[11px] leading-tight">
                                         <thead class="bg-gray-700/30 text-gray-400">
                                             <tr>
@@ -860,71 +895,76 @@
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">W / S /
                                                     ↑ / ↓</td>
-                                                <td class="px-3 py-1.5">Prev / Next Video</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Prev / Next Video</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">A / D /
-                                                    ← / → / 双击侧边</td>
-                                                <td class="px-3 py-1.5">Rewind / Fast Forward 15s</td>
+                                                    ← / → / Double-tap sides</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="fast-forward" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Rewind / Fast Forward 15s</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">Space /
-                                                    单击 OK</td>
-                                                <td class="px-3 py-1.5">Pause / Play</td>
+                                                    Click OK</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="play" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Pause / Play</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">T</td>
-                                                <td class="px-3 py-1.5">电视Cast</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="cast" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>TV Cast</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">Y</td>
-                                                <td class="px-3 py-1.5">Cast Works</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="users" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Cast Works</span></span></td>
                                             </tr>
                                             <tr>
-                                                <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">U / 双击
+                                                <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">U / Double-click
                                                     OK</td>
-                                                <td class="px-3 py-1.5">Favorite Video</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="heart" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Favorite Video</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">H
                                                 </td>
-                                                <td class="px-3 py-1.5">Add to Playlist</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="star" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Add to Playlist</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">J
                                                 </td>
-                                                <td class="px-2 py-1.5">Aspect Ratio</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="maximize-2" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Aspect Ratio</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">M</td>
-                                                <td class="px-3 py-1.5">Mute Toggle</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="volume-2" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Mute Toggle</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">E / Tab 1</td>
-                                                <td class="px-3 py-1.5">Toggle View</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="layout-grid" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Toggle View</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">R / Tab 2</td>
-                                                <td class="px-3 py-1.5">Sequential / Random</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="repeat" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Sequential / Random</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">G / Tab 3</td>
-                                                <td class="px-3 py-1.5">Select Library</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="folder-open" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Select Library</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">I / Tab 4</td>
-                                                <td class="px-3 py-1.5">Profile</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="user-round" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Profile</span></span></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">X / Top Left</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="trash-2" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Delete Video</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">F / Top Right</td>
-                                                <td class="px-3 py-1.5">Toggle Fullscreen</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="maximize" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Toggle Fullscreen</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">V / Title Area</td>
-                                                <td class="px-3 py-1.5">Media Info</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="info" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>Media Info</span></span></td>
                                             </tr>
                                         </tbody>
                                     </table>
+                                    </div>
                                 </div>
                             </div>
 
@@ -951,6 +991,21 @@
                                         class="flex items-center justify-center text-white bg-white/10 hover:bg-white/20 px-3 h-11 rounded-full transition-colors border border-white/20 text-[10px] whitespace-nowrap active:scale-95">
                                         <img src="img/github.svg" class="w-3.5 h-3.5 mr-1.5"
                                             alt="GitHub" /> GitHub • Stars</a>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2">
+                                <h4 class="text-gray-300">🧩 Discover More</h4>
+                                <p class="text-gray-400 text-xs">Get the Android app or view the Honor Wall.</p>
+                                <div class="grid grid-cols-2 gap-3 pt-1 max-w-[380px] mx-auto">
+                                    <a href="https://github.com/juneix/EmbyX/releases" target="_blank"
+                                        class="block active:scale-95 transition-transform focusable-item rounded-xl">
+                                        <img src="img/badge-apk.svg" alt="Download Android EmbyX APK" class="w-full h-auto block">
+                                    </a>
+                                    <a href="https://5nav.eu.org/thanks/" target="_blank"
+                                        class="block active:scale-95 transition-transform focusable-item rounded-xl">
+                                        <img src="img/badge-thanks.svg" alt="Supporters Honor Wall" class="w-full h-auto block">
+                                    </a>
                                 </div>
                             </div>
 
@@ -1205,9 +1260,6 @@
                     setTimeout(() => this.toggleModal('profilePage', true), 500);
                 }
 
-                // 检查版本更新 (静默模式，仅修改Profile胶囊颜色)
-                this.checkUpdate();
-
                 // 检查飞牛网关与 OAuth 认证
                 this.initFnosOAuth();
 
@@ -1219,24 +1271,6 @@
                     "background:transparent"
                 );
             }
-
-            /**
-             * 检查 GitHub 更新
-             * 逻辑：对比本地版本与 GitHub 最新 Release
-             */
-            async checkUpdate() {
-                const badge = document.getElementById('appVersionBadge');
-                if (!badge) return;
-
-                const res = await EmbyXCommon.checkGitHubUpdate(this.config.appVersion);
-                if (res && res.hasUpdate) {
-                    badge.classList.remove('bg-primary/20', 'text-primary', 'border-primary/30');
-                    badge.classList.add('bg-orange-500/20', 'text-orange-500', 'border-orange-500/30', 'cursor-pointer', 'transition-all', 'hover:opacity-80', 'active:scale-95');
-                    badge.title = 'New version found, click to download';
-                    badge.onclick = () => window.open(res.releaseUrl || 'https://github.com/juneix/EmbyX/releases', '_blank');
-                }
-            }
-
 
             cacheDOM() {
                 const ids = [
@@ -1264,11 +1298,16 @@
                 const previousAccess = DonateManager.hasEggAccess();
                 this.player.savePlaybackProgress(null, true);
                 const requestedServer = EmbyXCommon.normalizeServerUrl(this.dom.configServer.value).server;
-                if (this.dom.configShortDrama.checked !== previous.shortDrama || requestedServer !== previous.server || this.dom.configUser.value.trim() !== previous.user) {
+                if (this.auth.editingSlot !== this.auth.activeSlot || this.dom.configShortDrama.checked !== previous.shortDrama || requestedServer !== previous.server || this.dom.configUser.value.trim() !== previous.user) {
                     this.stopCurrentPlayback();
                 }
                 const saved = await this.auth.saveConfig();
                 if (!saved) return;
+                if (saved.shouldReload) {
+                    this.showToast('✅ Saved, switching server...');
+                    setTimeout(() => location.reload(), 200);
+                    return;
+                }
                 await this.loadConfig();
                 this.config.useStatic = !DonateManager.hasEggAccess() || this.config.playQuality === 'direct';
                 const dramaMode = this.drama.isDramaMode();
@@ -1753,8 +1792,8 @@
                     const cloud = data.CustomPrefs;
                     if (!cloud || !cloud.lastId || !cloud.date) return;
 
-                    const localId = localStorage.getItem(`emby_last_id_${this.state.currentLibraryId}`);
-                    const localDateStr = localStorage.getItem(`emby_last_date_${this.state.currentLibraryId}`) || '';
+                    const localId = localStorage.getItem(this.drama.getLastSyncKey('id', this.state.currentLibraryId));
+                    const localDateStr = localStorage.getItem(this.drama.getLastSyncKey('date', this.state.currentLibraryId)) || '';
 
                     const cloudDate = new Date(cloud.date).getTime();
                     const localDate = localDateStr ? new Date(localDateStr).getTime() : 0;
@@ -1793,8 +1832,8 @@
                 this.state.currentLibraryType = cloud.libType || 'library';
                 localStorage.setItem('emby_lib_id', cloud.libId);
                 localStorage.setItem('emby_lib_type', this.state.currentLibraryType);
-                localStorage.setItem(`emby_last_id_${cloud.libId}`, cloud.lastId);
-                localStorage.setItem(`emby_last_date_${cloud.libId}`, cloud.date);
+                localStorage.setItem(this.drama.getLastSyncKey('id', cloud.libId), cloud.lastId);
+                localStorage.setItem(this.drama.getLastSyncKey('date', cloud.libId), cloud.date);
                 this.state._pendingSyncItem = null;
                 const restored = await this.drama.restorePlayback({ itemId: String(cloud.lastId), position: null, date: cloud.date, path: [], startIndex: 0 });
                 if (restored) this.showToast('✅ Progress synced');
@@ -3018,9 +3057,11 @@
 
                 document.getElementById('closeProfileBtn').onclick = () => this.toggleModal('profilePage', false);
                 document.getElementById('saveConfigBtn').onclick = () => this.saveConfig();
+                this.auth.bindSlotTabs();
                 const fnosOAuthBtn = document.getElementById('fnosOAuthBtn');
                 if (fnosOAuthBtn) fnosOAuthBtn.onclick = () => {
-                    if (this._fnosOAuthUrl) this.openFnosOAuth(this._fnosOAuthUrl);
+                    const oauthUrl = this._fnosOAuthUrl || (this.auth && this.auth._fnosOAuthUrl);
+                    if (oauthUrl) this.openFnosOAuth(oauthUrl);
                 };
                 document.getElementById('resetConfigBtn').onclick = () => this.resetConfig();
 
@@ -3201,7 +3242,7 @@
                 }
                 const el = document.getElementById(id);
                 if (id === 'profilePage') {
-                    if (show) { el.classList.add('active'); this.state.currentTab = 'my'; }
+                    if (show) { this.auth.selectSlot(this.auth.activeSlot); el.classList.add('active'); this.state.currentTab = 'my'; }
                     else { el.classList.remove('active'); }
                     if (show) this.updateTabHighlight();
                 } else if (id === 'donateModal') {

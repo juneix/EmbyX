@@ -138,12 +138,121 @@ jobs:
       - name: Move and Rename to EmbyX-en.apk
         run: mv android/app/build/outputs/apk/debug/app-debug.apk EmbyX-en.apk
 
-      # ── 3. 校验并直接发布到 GitHub Release ───────────────────────────────────────
-      - name: Verify APK files exist
+      # ── 3. 校验并生成更新清单 latest.json ────────────────────────────────────────
+      - name: Verify APKs & Generate latest.json
         run: |
           test -f "EmbyX-zh.apk"
           test -f "EmbyX-en.apk"
           ls -lh EmbyX-*.apk
+
+          python3 - << 'PY'
+          import datetime, hashlib, json, os, re
+          from html.parser import HTMLParser
+
+          html = open("zh/index.html", "r", encoding="utf-8").read()
+          m = re.search(r">v(\d+)\.(\d+)(?:\.(\d+))?<", html)
+          major, minor, patch = (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)) if m else (2, 0, 0)
+          version = f"{major}.{minor}.{patch}"
+          version_code = major * 10000 + minor * 100 + patch
+
+          repo = os.environ.get("GITHUB_REPOSITORY", "juneix/EmbyX")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "main")
+          event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+          input_tag = os.environ.get("INPUT_RELEASE_TAG", "")
+          tag = input_tag if event_name == "workflow_dispatch" else ("preview" if ref_name == "main" else ref_name)
+          prerelease = (event_name == "push" and ref_name == "main")
+
+          class FirstCardNotesParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_card = False
+                  self.done = False
+                  self.mode = None
+                  self.buf = []
+                  self.lines = []
+
+              def handle_starttag(self, tag, attrs):
+                  if self.done:
+                      return
+                  cls = dict(attrs).get("class", "")
+                  if tag == "article" and "card" in cls.split():
+                      self.in_card = True
+                  elif self.in_card and tag == "div" and "sec" in cls.split():
+                      self.mode = "sec"
+                      self.buf = []
+                  elif self.in_card and tag == "li":
+                      self.mode = "li"
+                      self.buf = []
+
+              def handle_endtag(self, tag):
+                  if not self.in_card or self.done:
+                      return
+                  if tag == "article":
+                      self.in_card = False
+                      self.done = True
+                  elif tag == "div" and self.mode == "sec":
+                      text = "".join(self.buf).strip()
+                      if text:
+                          if self.lines:
+                              self.lines.append("")
+                          self.lines.append(f"### {text}")
+                      self.mode = None
+                  elif tag == "li" and self.mode == "li":
+                      text = "".join(self.buf).strip()
+                      if text:
+                          self.lines.append(f"- {text}")
+                      self.mode = None
+
+              def handle_data(self, data):
+                  if self.mode in ("sec", "li"):
+                      self.buf.append(data)
+
+          def extract_latest_notes(path, fallback):
+              if not os.path.exists(path):
+                  return fallback
+              parser = FirstCardNotesParser()
+              parser.feed(open(path, "r", encoding="utf-8").read())
+              result = "\n".join(parser.lines).strip()
+              return result or fallback
+
+          def file_meta(path):
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  for chunk in iter(lambda: f.read(65536), b""):
+                      h.update(chunk)
+              return {
+                  "apk_name": path,
+                  "apk_url": f"https://github.com/{repo}/releases/download/{tag}/{path}",
+                  "size": os.path.getsize(path),
+                  "sha256": h.hexdigest(),
+              }
+
+          zh_meta = file_meta("EmbyX-zh.apk")
+          en_meta = file_meta("EmbyX-en.apk")
+          zh_meta["notes"] = extract_latest_notes("zh/update.html", "包含功能优化与问题修复，详见应用内更新日志。")
+          en_meta["notes"] = extract_latest_notes("en/update.html", "Improvements and bug fixes. See in-app changelog for details.")
+
+          manifest = {
+              "version": version,
+              "version_code": version_code,
+              "prerelease": prerelease,
+              "published_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+              "apk_name": zh_meta["apk_name"],
+              "apk_url": zh_meta["apk_url"],
+              "size": zh_meta["size"],
+              "sha256": zh_meta["sha256"],
+              "notes": zh_meta["notes"],
+              "apks": {
+                  "zh": zh_meta,
+                  "en": en_meta,
+              },
+          }
+          with open("latest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+          print(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
 
       - name: Publish to GitHub Release
         uses: softprops/action-gh-release@v3
@@ -152,10 +261,12 @@ jobs:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || (github.ref_name == 'main' && 'preview' || github.ref_name) }}
           name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || (github.ref_name == 'main' && 'EmbyX Preview' || github.ref_name) }}
           prerelease: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+          make_latest: ${{ !(github.event_name == 'push' && github.ref_name == 'main') }}
           draft: false
           fail_on_unmatched_files: true
           files: |
             EmbyX-zh.apk
             EmbyX-en.apk
+            latest.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

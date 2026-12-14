@@ -29,14 +29,23 @@
         openlist: 'img/openlist.webp'
     };
 
-    // 登录态下在服务器地址输入框右侧回显类型图标（飞牛 OAuth 仅写 emby_fnOS，故优先判断）
-    function updateServerTypeIcon(imgEl) {
+    // 登录态下在服务器地址输入框右侧回显类型图标（支持多服务器预览槽位显式传参）
+    function updateServerTypeIcon(imgEl, explicitType = null) {
         if (!imgEl || typeof localStorage === 'undefined') return;
+        if (explicitType !== null) {
+            if (!explicitType) {
+                imgEl.classList.add('hidden');
+                return;
+            }
+            imgEl.src = SERVER_TYPE_ICONS[explicitType] || SERVER_TYPE_ICONS.emby;
+            imgEl.classList.remove('hidden');
+            return;
+        }
         if (!localStorage.getItem('emby_server') || !localStorage.getItem('emby_token')) {
             imgEl.classList.add('hidden');
             return;
         }
-        const type = localStorage.getItem('emby_fnOS') === 'true' ? 'fnos' : getServerType();
+        const type = getServerType();
         imgEl.src = SERVER_TYPE_ICONS[type] || SERVER_TYPE_ICONS.emby;
         imgEl.classList.remove('hidden');
     }
@@ -483,12 +492,8 @@
     // 8.1 当前账号是否具备删除权限（账号级，与具体媒体库 / 文件夹无关）
     // Emby / Jellyfin / fnOS：登录响应里的 User.Policy（见 AuthManager._resolvePolicy）
     // OpenList：/api/me 的 permission 第 7 位（128 = PermRemove）
-    // 具体哪个库受限由服务端在执行删除时裁决，前端不参与逐库判断。
+    // 统一落盘至 emby_can_delete，具体哪个库受限由服务端在执行删除时裁决。
     function canDeleteMedia(config = {}) {
-        const type = config.serverType || getServerType();
-        if (type === 'openlist') {
-            return !!(config.openlistCanRemove);
-        }
         return !!config.canDelete;
     }
 
@@ -511,42 +516,7 @@
         return fixUrlForJellyfin(`${server}/emby/Persons/${encodeURIComponent(personName)}/Images/Primary`);
     }
 
-    // 10. GitHub update check
-    async function checkGitHubUpdate(currentVersion) {
-        const lastCheck = localStorage.getItem('embyx_last_update_check');
-        const now = Date.now();
-        if (lastCheck && now - parseInt(lastCheck) < 24 * 60 * 60 * 1000) return null;
-
-        try {
-            const response = await fetch('https://api.github.com/repos/juneix/EmbyX/releases/latest');
-            if (!response.ok) return null;
-            const data = await response.json();
-            localStorage.setItem('embyx_last_update_check', now.toString());
-
-            const latestTag = data.tag_name || '';
-            const latestVersion = latestTag.replace('v', '').trim();
-
-            const isNewer = (latest, current) => {
-                const l = latest.split('.').map(Number);
-                const c = current.split('.').map(Number);
-                for (let i = 0; i < Math.max(l.length, c.length); i++) {
-                    if ((l[i] || 0) > (c[i] || 0)) return true;
-                    if ((l[i] || 0) < (c[i] || 0)) return false;
-                }
-                return false;
-            };
-
-            return {
-                hasUpdate: isNewer(latestVersion, currentVersion),
-                latestVersion,
-                releaseUrl: data.html_url
-            };
-        } catch (e) {
-            return null;
-        }
-    }
-
-    // 11. PWA 安装提示与环境感知控制器（支持 Chromium beforeinstallprompt + iOS/其他浏览器图文引导，云构建 APK 静默跳过）
+    // 10. PWA 安装提示与环境感知控制器（支持 Chromium beforeinstallprompt + iOS/其他浏览器图文引导，云构建 APK 静默跳过）
     const PWA_BANNER_DISMISSED_KEY = 'embyx_pwa_banner_dismissed';
     let _deferredInstallPrompt = null;
     let _pwaInstalled = false;
@@ -619,9 +589,6 @@
         const banner = document.getElementById('pwaInstallBanner');
         const bannerInstallBtn = document.getElementById('pwaBannerInstallBtn');
         const bannerCloseBtn = document.getElementById('pwaBannerCloseBtn');
-        const cardInstallBtn = document.getElementById('pwaCardInstallBtn');
-        const cardInstalledBadge = document.getElementById('pwaCardInstalledBadge');
-        const accessMethodsSection = document.getElementById('accessMethodsSection');
 
         // 注册 Service Worker（云构建 APK 容器内跳过注册，避免多余缓存与安装事件）
         try {
@@ -667,26 +634,16 @@
 
             if (apk) {
                 if (banner) banner.classList.add('hidden');
-                if (accessMethodsSection) accessMethodsSection.classList.add('hidden');
-                if (cardInstallBtn) cardInstallBtn.classList.add('hidden');
-                if (cardInstalledBadge) cardInstalledBadge.classList.add('hidden');
                 return;
             }
 
-            if (accessMethodsSection) accessMethodsSection.classList.remove('hidden');
-
             if (standalone) {
                 if (banner) banner.classList.add('hidden');
-                if (cardInstallBtn) cardInstallBtn.classList.add('hidden');
-                if (cardInstalledBadge) cardInstalledBadge.classList.remove('hidden');
                 if (justInstalled && app && typeof app.showToast === 'function') {
                     app.showToast('✅ PWA 应用已安装');
                 }
                 return;
             }
-
-            if (cardInstalledBadge) cardInstalledBadge.classList.add('hidden');
-            if (cardInstallBtn) cardInstallBtn.classList.remove('hidden');
 
             const dismissed = typeof localStorage !== 'undefined' && localStorage.getItem(PWA_BANNER_DISMISSED_KEY) === 'true';
             const canShowBanner = !dismissed && (Boolean(_deferredInstallPrompt) || isIosDevice() || isMacSafari());
@@ -704,9 +661,6 @@
 
         if (bannerInstallBtn) {
             bannerInstallBtn.onclick = triggerInstall;
-        }
-        if (cardInstallBtn) {
-            cardInstallBtn.onclick = triggerInstall;
         }
         if (bannerCloseBtn) {
             bannerCloseBtn.onclick = (e) => {
@@ -745,6 +699,26 @@
         }
     } catch (e) {}
 
+    // 绑定个人中心「快捷键指南折叠」
+    function initProfileAboutSections() {
+        const toggleBtn = document.getElementById('shortcutsToggleBtn');
+        const tableWrap = document.getElementById('shortcutsTableWrap');
+        if (toggleBtn && tableWrap) {
+            toggleBtn.addEventListener('click', () => {
+                const expanded = tableWrap.classList.toggle('hidden') === false;
+                toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                const icon = document.getElementById('shortcutsToggleIcon');
+                if (icon) icon.classList.toggle('rotate-180', expanded);
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initProfileAboutSections);
+    } else {
+        initProfileAboutSections();
+    }
+
     // Mount to global window
     window.EmbyXCommon = {
         getServerType,
@@ -767,7 +741,6 @@
         canDeleteMedia,
         getItemImageUrl,
         getPersonImageUrl,
-        checkGitHubUpdate,
         isApkEnv,
         isStandalonePwa,
         initPwaInstallPrompt

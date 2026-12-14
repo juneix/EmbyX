@@ -129,7 +129,7 @@
                 const sessions = await this.fetchControllableSessions();
                 this._lastSessions = sessions || [];
 
-                const isOpenList = !!(this.app.config?.isOpenList || this.app.openList);
+                const isOpenList = window.EmbyXCommon?.getServerType() === 'openlist';
                 const hasNativeDlna = !!this.getNativeDlna();
                 const skipNativeScan = !hasNativeDlna || (!isOpenList && sessions && sessions.length > 0);
 
@@ -404,7 +404,7 @@
             const sessions = await this.fetchControllableSessions();
             this._lastSessions = sessions || [];
 
-            const isOpenList = !!(this.app.config?.isOpenList || this.app.openList);
+            const isOpenList = window.EmbyXCommon?.getServerType() === 'openlist';
             const hasNativeDlna = !!this.getNativeDlna();
 
             // 若服务器端已经返回了可控会话（Emby/Jellyfin 局域网自带 DLNA），
@@ -594,7 +594,9 @@
             // 系统原生投屏全平台常驻（Web 浏览器与 APK 保持一致）
             const showSystemCast = true;
             const isScanning = this._nativeScanning && nativeDevices.length === 0;
-            const realItems = (showSystemCast ? 1 : 0) + (sessions ? sessions.length : 0) + nativeDevices.length;
+            const srvType = window.EmbyXCommon?.getServerType();
+            const needApkDlna = !this.getNativeDlna() && (srvType === 'fnos' || srvType === 'openlist');
+            const realItems = (showSystemCast ? 1 : 0) + (sessions ? sessions.length : 0) + nativeDevices.length + (needApkDlna ? 1 : 0);
             const totalItems = Math.max(1, realItems);
             const visibleCount = Math.min(totalItems, maxFitItems);
             const listMaxHeight = visibleCount * itemHeight + Math.max(0, visibleCount - 1) * itemGap;
@@ -653,6 +655,24 @@
                     () => this.triggerSystemCast(),
                     true
                 );
+            }
+
+            if (needApkDlna) {
+                const apkItem = document.createElement('div');
+                apkItem.className = 'flex items-center justify-between h-[58px] min-h-[58px] max-h-[58px] flex-shrink-0 px-3.5 rounded-xl bg-white/10 border border-white/10 text-white';
+                apkItem.innerHTML = `
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-white/10 text-white flex items-center justify-center flex-shrink-0">
+                            <i data-lucide="tv" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-white text-sm font-medium truncate">DLNA 投屏</div>
+                            <div class="text-white/60 text-xs truncate">当前服务器需使用 APK 投屏</div>
+                        </div>
+                    </div>
+                    <a href="https://github.com/juneix/EmbyX/releases" target="_blank" rel="noopener" class="px-2.5 py-0.5 bg-primary/20 hover:bg-primary/30 text-primary text-[11px] font-bold rounded-full border border-primary/30 transition-all active:scale-95 focusable-item inline-flex items-center flex-shrink-0">下载</a>
+                `;
+                this.dom.castDeviceList.appendChild(apkItem);
             }
 
             if (isScanning) {

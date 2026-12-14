@@ -30,6 +30,7 @@
     <script src="js/openlist.js"></script>
     <script src="js/input.js"></script>
     <script src="js/gallery.js"></script>
+    <script src="js/update.js"></script>
     <script data-cfasync="false">
         tailwind.config = {
             theme: {
@@ -310,6 +311,31 @@
             </div>
         </div>
 
+        <div id="apkUpdateModal"
+            class="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+            <div class="bg-[#18181b] border border-gray-700/80 rounded-2xl w-full max-w-sm p-5 text-white shadow-2xl">
+                <div class="flex items-center justify-between mb-1">
+                    <h3 id="apkUpdateVer" class="text-lg font-bold text-white">发现新版本</h3>
+                    <span id="apkUpdateDate" class="text-xs text-gray-400"></span>
+                </div>
+                <div id="apkUpdateNotes"
+                    class="mt-3 max-h-48 overflow-y-auto text-xs leading-relaxed text-gray-300 bg-black/40 border border-gray-800 rounded-xl p-3"></div>
+                <div id="apkUpdateProgressWrap" class="hidden mt-4">
+                    <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                        <div id="apkUpdateProgressBar" class="h-full bg-primary transition-all duration-150" style="width:0%"></div>
+                    </div>
+                    <div id="apkUpdateProgressText" class="mt-1.5 text-right text-xs text-gray-400">0%</div>
+                </div>
+                <p id="apkUpdateStatus" class="hidden mt-2 text-xs text-amber-300"></p>
+                <div class="mt-5 flex items-center justify-end gap-2.5">
+                    <button id="apkUpdateCancelBtn" type="button"
+                        class="px-4 py-2 rounded-xl text-sm text-gray-300 bg-white/10 active:bg-white/20">暂不更新</button>
+                    <button id="apkUpdateActionBtn" type="button"
+                        class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-primary active:opacity-85">立即更新</button>
+                </div>
+            </div>
+        </div>
+
         <div id="deleteConfirmModal"
             class="fixed inset-0 z-[60] flex items-center justify-center bg-black/20 hidden backdrop-blur-sm transition-opacity duration-300">
             <div
@@ -370,18 +396,31 @@
 
             <div
                 class="absolute top-0 left-0 w-full h-[calc(3.5rem+env(safe-area-inset-top))] border-b border-gray-700/50 bg-black/50 backdrop-blur-sm z-10 pt-[env(safe-area-inset-top)]">
-                <div class="flex items-center justify-center h-14 px-4 relative">
-                    <span class="font-bold text-lg">个人中心</span>
-                    <!-- 右上角向下箭头，已将原来的 right-4 改为了 right-5 稍微左移。如感到偏右可改 right-5.5 / right-6 寻找舒适点 -->
+                <div class="flex items-center justify-center h-14 px-4 relative max-w-[680px] mx-auto">
                     <button id="closeProfileBtn"
-                        class="absolute text-gray-400 right-5 w-10 h-10 flex items-center justify-center active:text-gray-300 focusable-item rounded-full">
+                        class="absolute text-gray-400 left-5 w-10 h-10 flex items-center justify-center active:text-gray-300 focusable-item rounded-full"
+                        aria-label="关闭个人中心">
                         <i data-lucide="chevron-down" class="w-6 h-6"></i>
                     </button>
+                    <span class="font-bold text-lg">个人中心</span>
+                    <div class="absolute right-4 flex items-center gap-1">
+                        <button id="apkCheckUpdateBtn" type="button"
+                            class="hidden relative text-gray-400 w-10 h-10 items-center justify-center active:text-gray-300 focusable-item rounded-full"
+                            aria-label="检查更新">
+                            <i data-lucide="circle-fading-arrow-up" class="w-5 h-5"></i>
+                            <span id="apkUpdateDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500"></span>
+                        </button>
+                        <a id="changelogBtn" href="./update.html"
+                            class="text-gray-400 w-10 h-10 flex items-center justify-center active:text-gray-300 focusable-item rounded-full"
+                            aria-label="更新日志">
+                            <i data-lucide="book-text" class="w-5 h-5"></i>
+                        </a>
+                    </div>
                 </div>
             </div>
 
             <div class="absolute inset-0 overflow-y-auto overflow-x-hidden z-0">
-                <div class="pt-[calc(3.5rem+env(safe-area-inset-top))] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                <div class="pt-[calc(3.5rem+env(safe-area-inset-top))] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-w-[680px] mx-auto">
                     <div class="mb-5 mt-5">
                         <!-- PWA 快捷安装提示横幅（仅未安装且非 APK 环境下展示，可关闭） -->
                         <div id="pwaInstallBanner" class="relative z-30 hidden mb-5 p-4 rounded-2xl border border-primary/30 bg-primary/10 backdrop-blur-md transition-all shadow-lg">
@@ -389,8 +428,8 @@
                                 <div class="flex items-center space-x-3 min-w-0">
                                     <img src="img/icon.png" alt="EmbyX" class="w-10 h-10 rounded-xl border border-white/10 bg-black/30 p-1 flex-shrink-0 object-contain">
                                     <div class="min-w-0">
-                                        <div class="text-sm font-bold text-white truncate">安装 EmbyX 应用</div>
-                                        <div class="text-xs text-gray-300 truncate mt-0.5">独立全屏启动，沉浸顺滑体验</div>
+                                        <div class="text-sm font-bold text-white truncate">添加 EmbyX 网页应用</div>
+                                        <div class="text-xs text-gray-300 truncate mt-0.5">轻量免安装，手机电脑全平台可用</div>
                                     </div>
                                 </div>
                                 <div class="flex items-center space-x-1.5 flex-shrink-0">
@@ -406,9 +445,17 @@
                             </div>
                         </div>
 
-                        <h2 class="text-primary font-bold text-sm mb-5 flex items-center">
-                            <i data-lucide="server" class="w-4 h-4 mr-2"></i>服务器配置
-                        </h2>
+                        <div class="flex items-center justify-between mb-5">
+                            <h2 class="text-primary font-bold text-sm flex items-center">
+                                <i data-lucide="server" class="w-4 h-4 mr-2"></i>服务器配置
+                            </h2>
+                            <div id="serverSlotTabs" class="relative hidden items-center p-0.5 rounded-full bg-black/35 border border-white/10 backdrop-blur-md shadow-[inset_0_1px_1px_rgba(255,255,255,0.12)]" role="group" aria-label="服务器槽位">
+                                <span id="serverSlotIndicator" aria-hidden="true" class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-10 rounded-full bg-primary/25 border border-primary/45 shadow-sm transition-transform duration-200 ease-out"></span>
+                                <button type="button" data-slot="0" class="relative z-10 w-10 h-7 rounded-full text-xs font-semibold transition-colors duration-200 active:scale-95 focusable-item flex items-center justify-center">1</button>
+                                <button type="button" data-slot="1" class="relative z-10 w-10 h-7 rounded-full text-xs font-semibold transition-colors duration-200 active:scale-95 focusable-item flex items-center justify-center">2</button>
+                                <button type="button" data-slot="2" class="relative z-10 w-10 h-7 rounded-full text-xs font-semibold transition-colors duration-200 active:scale-95 focusable-item flex items-center justify-center">3</button>
+                            </div>
+                        </div>
                         <div class="space-y-4 bg-gray-800/40 p-5 rounded-2xl border border-white/10 shadow-xl backdrop-blur-md">
                             <div class="relative">
                                 <div class="flex items-center space-x-1.5 mb-1.5">
@@ -560,53 +607,33 @@
                                 数据全程保存在本地，免费开源。
                             </div>
 
-                            <div id="accessMethodsSection" class="space-y-2">
-                                <h4 class="text-gray-300">🌐 访问方式</h4>
-                                <div class="space-y-2 text-xs">
-                                    <div class="relative bg-black/25 p-3 rounded-lg border border-white/5">
-                                        <div class="font-bold text-white mb-0.5 flex items-center justify-between">
-                                            <span>PWA 应用</span>
-                                            <button type="button" id="pwaCardInstallBtn"
-                                                class="hidden px-2.5 py-0.5 bg-primary/20 hover:bg-primary/30 text-primary text-[11px] font-bold rounded-full border border-primary/30 transition-all active:scale-95 focusable-item">
-                                                安装
-                                            </button>
-                                            <span id="pwaCardInstalledBadge"
-                                                class="hidden px-2 py-0.5 bg-white/10 text-gray-300 text-[11px] font-medium rounded-full border border-white/10">
-                                                已安装
-                                            </span>
+                            <div class="space-y-2">
+                                <h4 class="text-gray-300">📌 使用技巧</h4>
+                                <div class="grid grid-cols-2 gap-2 text-xs">
+                                    <a href="https://5nav.eu.org/note/embyx" target="_blank"
+                                        class="bg-black/25 hover:bg-black/40 p-3 rounded-lg border border-white/5 hover:border-white/10 transition-all active:scale-[0.98] focusable-item block">
+                                        <div class="font-bold text-white flex items-center justify-between">
+                                            <span>使用教程</span>
+                                            <i data-lucide="external-link" class="w-3.5 h-3.5 text-gray-500"></i>
                                         </div>
-                                        <div class="text-gray-400">安卓、苹果、鸿蒙、Win、Mac、Linux 全平台可用</div>
-                                    </div>
+                                        <div class="text-gray-400 text-[11px] mt-1">配置与进阶玩法</div>
+                                    </a>
                                     <div class="bg-black/25 p-3 rounded-lg border border-white/5">
-                                        <div class="font-bold text-white mb-0.5 flex items-center justify-between">
-                                            <span>独立客户端</span>
-                                            <a href="https://github.com/juneix/EmbyX/releases" target="_blank"
-                                                class="px-2.5 py-0.5 bg-primary/20 hover:bg-primary/30 text-primary text-[11px] font-bold rounded-full border border-primary/30 transition-all active:scale-95 focusable-item inline-flex items-center">
-                                                下载
-                                            </a>
-                                        </div>
-                                        <div class="text-gray-400">安卓可下载 EmbyX.apk，优化部分原生接口特性</div>
+                                        <div class="font-bold text-white">纯图扫描</div>
+                                        <div class="text-gray-400 text-[11px] mt-1">自动屏蔽视频文件</div>
                                     </div>
                                 </div>
-                            </div>
-
-                            <div>
-                                <h4 class="text-gray-300">🧩 使用技巧</h4>
-                                <ul class="space-y-2 text-gray-400 text-xs mt-2 mb-3">
-                                    <li class="flex items-center">
-                                        <span class="text-primary mr-1.5">📚</span>
-                                        完整使用教程：<a href="https://5nav.eu.org" target="_blank" class="text-primary hover:underline">谢週五の藏经阁</a>
-                                    </li>
-                                    <li class="flex items-center">
-                                        <span class="text-primary mr-1.5">🖼️</span>
-                                        画廊只扫描图片，自动屏蔽视频文件。
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <div>
-                                <h4 class="text-gray-300">⌨️ 快捷键指南</h4>
-                                <div class="bg-black/40 rounded-lg overflow-hidden border border-gray-700/50 mt-2">
+                                <div class="bg-black/25 rounded-lg border border-white/5 overflow-hidden">
+                                    <button type="button" id="shortcutsToggleBtn" aria-expanded="false"
+                                        class="w-full p-3 flex items-center justify-between text-left hover:bg-white/5 transition-colors focusable-item">
+                                        <div>
+                                            <div class="font-bold text-white text-xs">快捷键指南</div>
+                                            <div class="text-gray-400 text-[11px] mt-0.5">键盘与电视遥控器操控说明</div>
+                                        </div>
+                                        <i id="shortcutsToggleIcon" data-lucide="chevron-down"
+                                            class="w-4 h-4 text-gray-400 transition-transform duration-200 flex-shrink-0"></i>
+                                    </button>
+                                    <div id="shortcutsTableWrap" class="hidden border-t border-white/5 bg-black/20">
                                     <table class="w-full text-center text-[11px] leading-tight">
                                         <thead class="bg-gray-700/30 text-gray-400">
                                             <tr>
@@ -618,69 +645,73 @@
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">W / S /
                                                     ↑ / ↓</td>
-                                                <td class="px-3 py-1.5">打开媒体源</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="folder-open" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>打开媒体源</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">A / D /
                                                     ← / →</td>
-                                                <td class="px-3 py-1.5">上一张 / 下一张照片</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>上一张 / 下一张照片</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">Space /
                                                     单击 OK</td>
-                                                <td class="px-3 py-1.5">显示 / 隐藏界面</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="eye" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>显示 / 隐藏界面</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">U / 双击
                                                     OK</td>
-                                                <td class="px-3 py-1.5">收藏照片</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="heart" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>收藏照片</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">J / 菜单键
                                                 </td>
-                                                <td class="px-2 py-1.5">比例切换</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="maximize-2" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>比例切换</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">M</td>
-                                                <td class="px-3 py-1.5">音量开关</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="volume-2" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>音量开关</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">I / Tab 4</td>
-                                                <td class="px-3 py-1.5">个人中心</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="user-round" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>个人中心</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">E / Tab 1</td>
-                                                <td class="px-3 py-1.5">视图切换</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="layout-grid" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>视图切换</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">Y</td>
-                                                <td class="px-3 py-1.5">人物作品</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="users" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>人物作品</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">R / Tab 2</td>
-                                                <td class="px-3 py-1.5">顺序 / 随机</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="repeat" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>顺序 / 随机</span></span></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">X / 左上角</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="trash-2" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>删除照片</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">F</td>
-                                                <td class="px-3 py-1.5">全屏切换</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="maximize" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>全屏切换</span></span></td>
                                             </tr>
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">G / Tab 3</td>
-                                                <td class="px-3 py-1.5">选择媒体源</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="folder-open" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>选择媒体源</span></span></td>
                                             </tr>
-
                                             <tr>
                                                 <td class="px-3 py-1.5 text-primary border-r border-gray-700/50">V</td>
-                                                <td class="px-3 py-1.5">图片详情</td>
+                                                <td class="px-3 py-1.5"><span class="inline-flex items-center gap-2"><i data-lucide="info" class="w-3.5 h-3.5 text-gray-300 flex-shrink-0"></i><span>图片详情</span></span></td>
                                             </tr>
                                         </tbody>
                                     </table>
+                                    </div>
                                 </div>
                             </div>
 
                             <div>
                                 <h4 class="text-gray-300">🚀 交流与支持</h4>
-                                <p class="text-gray-400 text-xs mt-2">💬 欢迎转发分享本项目，关注社媒动态、加群催更互动！</p>
+                                <p class="text-gray-400 text-xs mt-2">欢迎转发分享本项目，关注社媒动态、加群催更互动！</p>
                                 <!-- 胶囊按钮组：社区 & 开源 -->
                                 <div class="grid grid-cols-2 gap-2 mt-3">
                                     <a href="https://space.bilibili.com/765334" target="_blank"
@@ -713,6 +744,21 @@
                                     <a href="alipays://platformapi/startapp?saId=10000007&clientVersion=3.7.0.0718&qrcode=https%3A%2F%2Fqr.alipay.com%2Ffkx15248wilbz2ddz96og40" class="flex flex-col items-center gap-2 flex-1 min-w-0">
                                         <img src="img/alipay.webp" alt="支付宝" class="w-full max-w-[160px] aspect-square rounded-xl object-cover border border-white/10">
                                         <span class="text-[10px] text-gray-400/60">支付宝</span>
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2">
+                                <h4 class="text-gray-300">🧩 发现更多</h4>
+                                <p class="text-gray-400 text-xs">下载 Android 客户端，或前往荣誉殿堂查看赞赏名单。</p>
+                                <div class="grid grid-cols-2 gap-3 pt-1 max-w-[380px] mx-auto">
+                                    <a href="https://github.com/juneix/EmbyX/releases" target="_blank"
+                                        class="block active:scale-95 transition-transform focusable-item rounded-xl">
+                                        <img src="img/badge-apk.svg" alt="下载 Android 端 EmbyX 客户端" class="w-full h-auto block">
+                                    </a>
+                                    <a href="https://5nav.eu.org/thanks/" target="_blank"
+                                        class="block active:scale-95 transition-transform focusable-item rounded-xl">
+                                        <img src="img/badge-thanks.svg" alt="头号玩家与赞赏墙 荣誉殿堂" class="w-full h-auto block">
                                     </a>
                                 </div>
                             </div>
@@ -897,9 +943,6 @@
                     setTimeout(() => this.toggleModal('profilePage', true), 500);
                 }
 
-                // 检查版本更新 (静默模式，仅修改个人中心胶囊颜色)
-                this.checkUpdate();
-
                 // ─── 注入项目签名彩蛋 (Branding Egg) ───
                 console.log(
                     "%c EmbyX %c 原创设计@谢週五 %c",
@@ -908,24 +951,6 @@
                     "background:transparent"
                 );
             }
-
-            /**
-             * 检查 GitHub 更新
-             * 逻辑：对比本地版本与 GitHub 最新 Release
-             */
-            async checkUpdate() {
-                const badge = document.getElementById('appVersionBadge');
-                if (!badge) return;
-
-                const res = await EmbyXCommon.checkGitHubUpdate(this.config.appVersion);
-                if (res && res.hasUpdate) {
-                    badge.classList.remove('bg-primary/20', 'text-primary', 'border-primary/30');
-                    badge.classList.add('bg-orange-500/20', 'text-orange-500', 'border-orange-500/30', 'cursor-pointer', 'transition-all', 'hover:opacity-80', 'active:scale-95');
-                    badge.title = '发现新版本，点击前往下载';
-                    badge.onclick = () => window.open(res.releaseUrl || 'https://github.com/juneix/EmbyX/releases', '_blank');
-                }
-            }
-
 
             cacheDOM() {
                 const ids = [
@@ -989,6 +1014,11 @@
                 this.savePageConfig();
                 const saved = await this.auth.saveConfig();
                 if (!saved) return;
+                if (saved.shouldReload) {
+                    this.showToast('✅ 已保存，正在切换服务器...');
+                    setTimeout(() => location.reload(), 200);
+                    return;
+                }
                 this.loadConfig();
                 if (saved.sourceChanged) {
                     this.state.currentPerson = null;
@@ -3036,6 +3066,7 @@
 
                 document.getElementById('closeProfileBtn').onclick = () => this.toggleModal('profilePage', false);
                 document.getElementById('saveConfigBtn').onclick = () => this.saveConfig();
+                this.auth.bindSlotTabs();
                 document.getElementById('resetConfigBtn').onclick = () => this.resetConfig();
 
                 const profileAppIconBox = document.getElementById('profileAppIconBox');
@@ -3216,6 +3247,16 @@
                                     this.showMediaInfo();
                                 }
                             }
+                        } else if (lowKey === 'x') {
+                            const isGridActive = document.getElementById('app').classList.contains('grid-active');
+                            if (!isGridActive && this.config.deleteMode && window.EmbyXCommon?.canDeleteMedia(this.config)) {
+                                const delModal = document.getElementById('deleteConfirmModal');
+                                if (delModal && !delModal.classList.contains('hidden')) {
+                                    this.toggleModal('deleteConfirmModal', false);
+                                } else {
+                                    this.toggleDeleteMode();
+                                }
+                            }
                         } else if (lowKey === 'u') {
                             // 立即展示中心爱心特效
                             const heart = document.createElement('div');
@@ -3290,8 +3331,13 @@
                 if (show) this.clearSlideshowTimer();
                 const el = document.getElementById(id);
                 if (id === 'profilePage') {
-                    if (show) { el.classList.add('active'); this.state.currentTab = 'my'; }
-                    else { el.classList.remove('active'); }
+                    if (show) {
+                        this.auth.selectSlot(this.auth.activeSlot);
+                        el.classList.add('active');
+                        this.state.currentTab = 'my';
+                    } else {
+                        el.classList.remove('active');
+                    }
                     if (show) this.updateTabHighlight();
                 } else {
                     if (show) el.classList.remove('hidden'); else el.classList.add('hidden');

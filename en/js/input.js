@@ -38,7 +38,8 @@
             if (!isDirection && !isEnter) return false;
 
             const container = context.container || document.body;
-            const items = Array.from(container.querySelectorAll('.focusable-item'));
+            const items = Array.from(container.querySelectorAll('.focusable-item'))
+                .filter(i => i.offsetParent !== null);
             if (!items.length) return false;
 
             let currentIndex = items.indexOf(document.activeElement);
@@ -331,6 +332,15 @@
                                 app.castManager?.closeModal();
                             } else {
                                 app.castManager?.showPicker();
+                            }
+                        }
+                    } else if (lowKey === 'x') {
+                        if (!isGridActive && app.config?.deleteMode && window.EmbyXCommon?.canDeleteMedia(app.config)) {
+                            const delModal = document.getElementById('deleteConfirmModal');
+                            if (delModal && !delModal.classList.contains('hidden')) {
+                                app.toggleModal('deleteConfirmModal', false);
+                            } else {
+                                app.toggleDeleteMode?.();
                             }
                         }
                     } else if (lowKey === 'u') {
