@@ -58,7 +58,7 @@ function detectHardwareId() {
 export function deriveHardwareServerId() {
   const hw = detectHardwareId();
   if (!hw) return null;
-  const hash = crypto.createHash('sha256').update(`embyx-park-gateway:${hw.raw}`).digest('hex').slice(0, 32);
+  const hash = crypto.createHash('sha256').update(`embyx-studio:${hw.raw}`).digest('hex').slice(0, 32);
   return { serverId: hash };
 }
 

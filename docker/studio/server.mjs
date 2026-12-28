@@ -1734,10 +1734,10 @@ async function warmupPlugins() {
 
 await initAllPlugins();
 server.listen(PORT, HOST, () => {
-  console.log(`[EmbyX Park Gateway] listening on http://${HOST}:${PORT}`);
-  console.log(`[EmbyX Park Gateway] Admin UI: http://127.0.0.1:${PORT}/admin`);
-  console.log(`[EmbyX Park Gateway] Admin Auth: ${ADMIN_PASSWORD ? 'enabled (ADMIN_PASSWORD)' : 'disabled'}`);
-  console.log(`[EmbyX Park Gateway] Proxy: ${config.proxy || '(direct)'}`);
+  console.log(`[EmbyX Studio] listening on http://${HOST}:${PORT}`);
+  console.log(`[EmbyX Studio] Admin UI: http://127.0.0.1:${PORT}/admin`);
+  console.log(`[EmbyX Studio] Admin Auth: ${ADMIN_PASSWORD ? 'enabled (ADMIN_PASSWORD)' : 'disabled'}`);
+  console.log(`[EmbyX Studio] Proxy: ${config.proxy || '(direct)'}`);
   addLog('info', 'Gateway', `服务已启动 (${PORT})，已加载 ${listPlugins().length} 个插件，代理: ${config.proxy || '直连'}`);
   setTimeout(() => warmupPlugins().catch(() => {}), 1500);
 });

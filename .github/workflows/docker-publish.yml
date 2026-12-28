@@ -85,7 +85,7 @@ jobs:
           cache-to: type=gha,mode=max
           provenance: false
 
-  gateway:
+  studio:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -119,19 +119,19 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            ghcr.io/${{ steps.lowercase.outputs.repo_owner }}/embyx-gateway
-            ${{ secrets.DOCKER_USER }}/embyx-gateway
+            ghcr.io/${{ steps.lowercase.outputs.repo_owner }}/embyx-studio
+            ${{ secrets.DOCKER_USER }}/embyx-studio
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Build and push gateway
+      - name: Build and push studio
         uses: docker/build-push-action@v7
         with:
-          context: docker/gateway
-          file: docker/gateway/Dockerfile
+          context: docker/studio
+          file: docker/studio/Dockerfile
           platforms: linux/amd64,linux/arm64
           pull: true
           push: true

@@ -1,4 +1,4 @@
-# Dockerfile for EmbyX Park Gateway
+# Dockerfile for EmbyX Studio
 FROM node:22-alpine
 WORKDIR /app
 

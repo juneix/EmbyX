@@ -8,16 +8,16 @@ services:
       - APP_LANG=zh # zh (中文), en (English)
       - APP_PORT=8090 # 访问端口 (Access Port)
 
-  embyx-gateway:
-    image: ghcr.io/juneix/embyx-gateway:latest
-    container_name: embyx-gateway
-    profiles: ["gateway"]
+  # 可独立部署，与 embyx 无依赖关系
+  embyx-studio:
+    image: ghcr.io/juneix/embyx-studio:latest
+    container_name: embyx-studio
     restart: unless-stopped
     network_mode: host
     environment:
-      - PORT=8091 # 网关端口 (Gateway Port)
+      - PORT=8091 # 工作台端口 (Studio Port)
       - ADMIN_PASSWORD=123456 # 后台访问密码 (Admin Password)
       #- HTTP_PROXY= # 出站代理
       #- HTTPS_PROXY=
     volumes:
-      - ./gateway-data:/app/data
+      - ./studio-data:/app/data
