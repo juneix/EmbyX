@@ -25,6 +25,7 @@
             this.pendingResume = null;
             this._lastPlaybackSave = 0;
             this._lastPlaybackItem = null;
+            try { localStorage.removeItem('emby_drama_folder_stack'); } catch (e) {}
         }
 
         /**
@@ -53,7 +54,7 @@
             const { server, token, userId } = config;
             const targetFolderId = this.currentFolderId || libraryId;
             const paging = pageSize > 0 ? `&Limit=${pageSize}&StartIndex=${fetchStartIndex}` : '';
-            let url = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=false&IncludeItemTypes=Folder,Series,Season,Movie,Episode,Video,MusicVideo${paging}&Fields=Overview,Path,ParentId,RunTimeTicks,MediaSources,ChildCount,RecursiveItemCount,SeriesName,ParentIndexNumber,IndexNumber`;
+            let url = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=false&IncludeItemTypes=Folder,PhotoAlbum,Series,Season,Movie,Episode,Video,MusicVideo${paging}&Fields=Overview,Path,ParentId,RunTimeTicks,MediaSources,ChildCount,RecursiveItemCount,SeriesName,ParentIndexNumber,IndexNumber`;
             if (targetFolderId && targetFolderId !== 'favorites') {
                 url += `&ParentId=${targetFolderId}`;
             }
@@ -65,7 +66,7 @@
          */
         processFetchedItems(items) {
             if (!Array.isArray(items)) return [];
-            const videoOnlyItems = items.filter(item => item && item.Type !== 'Photo' && item.MediaType !== 'Photo' && item.Type !== 'PhotoAlbum');
+            const videoOnlyItems = items.filter(item => item && item.Type !== 'Photo' && item.MediaType !== 'Photo');
             const sorted = this.sortMixedItems(videoOnlyItems);
             if (!this.currentFolderId) {
                 this.rootSiblings = [...sorted];
@@ -465,7 +466,7 @@
                     }
                 }
 
-                episodes = (episodes || []).filter(item => item && item.Type !== 'Photo' && item.MediaType !== 'Photo' && item.Type !== 'PhotoAlbum');
+                episodes = (episodes || []).filter(item => item && item.Type !== 'Photo' && item.MediaType !== 'Photo');
                 episodes = this.sortMixedItems(episodes);
                 app.state.videos = episodes;
                 app.state.totalCount = episodes.length;
@@ -519,9 +520,47 @@
             this.currentFolderName = folderName;
             this.currentFolderType = type;
             this.activePlayingFolderId = folderId;
+            this.saveFolderStack();
 
             this.app.state.startIndex = startIndex;
             return this.app.fetchVideos(null, null, startIndex > 0);
+        }
+
+        saveFolderStack() {
+            try {
+                const libId = this.app?.state?.currentLibraryId;
+                if (this.currentFolderId && libId) {
+                    const stack = this.folderStack.map(({ id, name, type, seriesId, startIndex }) => ({ id, name, type, seriesId, startIndex }));
+                    localStorage.setItem('emby_drama_folder_stack', JSON.stringify({
+                        libId: String(libId),
+                        currentFolderId: this.currentFolderId,
+                        currentFolderName: this.currentFolderName || '',
+                        currentFolderType: this.currentFolderType || 'Folder',
+                        stack
+                    }));
+                } else {
+                    localStorage.removeItem('emby_drama_folder_stack');
+                }
+            } catch (e) {}
+        }
+
+        restoreFolderStack() {
+            try {
+                if (!this.isDramaMode()) return false;
+                const raw = localStorage.getItem('emby_drama_folder_stack');
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                const libId = this.app?.state?.currentLibraryId;
+                if (!parsed || !libId || String(parsed.libId) !== String(libId) || !parsed.currentFolderId) return false;
+                this.folderStack = Array.isArray(parsed.stack) ? parsed.stack : [];
+                this.currentFolderId = parsed.currentFolderId;
+                this.currentFolderName = parsed.currentFolderName || '';
+                this.currentFolderType = parsed.currentFolderType || 'Folder';
+                this.activePlayingFolderId = this.currentFolderId;
+                return true;
+            } catch (e) {
+                return false;
+            }
         }
 
         /**
@@ -548,6 +587,7 @@
                 this.app.state.startIndex = prev.startIndex || 0;
                 this.app.state.currentIndex = prev.currentIndex || 0;
                 this.activePlayingFolderId = this.currentFolderId;
+                this.saveFolderStack();
                 if (this.app.state.viewMode === 'grid') {
                     this.app.renderGridView();
                 } else {
@@ -569,6 +609,7 @@
             }
 
             this.app.state.startIndex = 0;
+            this.saveFolderStack();
             this.app.fetchVideos();
             return true;
         }
@@ -587,6 +628,7 @@
             this.pendingResume = null;
             this._lastPlaybackSave = 0;
             this._lastPlaybackItem = null;
+            try { localStorage.removeItem('emby_drama_folder_stack'); } catch (e) {}
         }
 
         getPlaybackKey(seriesOrFolderId = null) {
@@ -765,7 +807,7 @@
                     if (!res.ok) throw new Error(`文件夹读取失败: ${res.status}`);
                     items = (await res.json()).Items || [];
                 }
-                items = this.sortMixedItems((items || app.state.videos).filter(item => item && item.Type !== 'Photo' && item.MediaType !== 'Photo' && item.Type !== 'PhotoAlbum'));
+                items = this.sortMixedItems((items || app.state.videos).filter(item => item && item.Type !== 'Photo' && item.MediaType !== 'Photo'));
                 if (singleFolder) {
                     const folderIndex = items.findIndex(item => String(item.Id) === String(singleFolder.Id));
                     const resolved = await this.resolveFolderVideo(singleFolder);
@@ -866,12 +908,12 @@
                     const res = await fetch(fUrl, { headers: app.getAuthHeaders(token) });
                     if (res.ok) {
                         const data = await res.json();
-                        nextVideos = (data.Items || []).filter(it => !it.IsFolder && it.Type !== 'Folder' && it.Type !== 'Photo' && it.MediaType !== 'Photo' && it.Type !== 'PhotoAlbum');
+                        nextVideos = (data.Items || []).filter(it => !it.IsFolder && it.Type !== 'Folder' && it.Type !== 'Photo' && it.MediaType !== 'Photo');
                     }
                 }
                 // C. 下一个是独立单片/电影
                 else {
-                    if (nextSibling.Type !== 'Photo' && nextSibling.MediaType !== 'Photo' && nextSibling.Type !== 'PhotoAlbum') {
+                    if (nextSibling.Type !== 'Photo' && nextSibling.MediaType !== 'Photo') {
                         nextVideos = [nextSibling];
                     }
                 }

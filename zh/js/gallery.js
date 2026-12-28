@@ -4,7 +4,7 @@
  * - Slideshow auto-advance timer & magazine mode calculation
  * - Ken Burns / photo motion animation orchestration
  * - EXIF (TIFF / IFD) and XMP embedded metadata extraction & caching
- * - Swipe gestures (pan left/right, up for playlist) and double-tap heart animations
+ * - Swipe gestures (pan left/right) and double-tap heart animations
  */
 (function (window) {
     'use strict';
@@ -23,26 +23,34 @@
         }
 
         clampSlideshowInterval(value) {
-            const num = parseInt(value, 10);
-            return isNaN(num) || num < 5 ? 30 : Math.min(300, num);
+            const raw = String(value ?? '').trim();
+            if (!raw) return 15;
+            const num = parseInt(raw, 10);
+            if (isNaN(num)) return 15;
+            if (num < 5) return 5;
+            return Math.min(86400, num);
+        }
+
+        getGalleryColumns() {
+            if (!this.app) return 1;
+            const len = this.app.state.videos.length;
+            if (this.app.state.viewMode !== 'stream' || window.innerWidth <= window.innerHeight || len <= 1) return 1;
+            if (this.app.config.includeVideos) return 1;
+            if (!window.DonateManager || !window.DonateManager.isPlayerOne()) return 1;
+            if (!this.app.config.magazineMode) return 1;
+            return (window.innerWidth / window.innerHeight >= 2.1 && len >= 3) ? 3 : 2;
         }
 
         isMagazineModeActive() {
-            if (!this.app) return false;
-            return !!(
-                this.app.config.magazineMode &&
-                this.app.state.viewMode === 'stream' &&
-                window.innerWidth > window.innerHeight &&
-                this.app.state.videos.length > 1
-            );
+            return this.getGalleryColumns() > 1;
         }
 
         getGalleryStep() {
-            return this.isMagazineModeActive() ? 2 : 1;
+            return this.getGalleryColumns();
         }
 
         getSlideshowIntervalMs() {
-            if (!this.app) return 30000;
+            if (!this.app) return 15000;
             return this.clampSlideshowInterval(this.app.config.slideshowInterval) * 1000;
         }
 
@@ -56,7 +64,7 @@
         isSlideshowAllowed() {
             if (!this.app) return false;
             return !!(
-                this.app.config.autoplay !== false &&
+                this.app.state.playMode !== 'loop' &&
                 !this.app.state.isSlideshowPaused &&
                 this.app.state.viewMode === 'stream' &&
                 this.app.state.videos.length > 1 &&
@@ -67,6 +75,8 @@
         scheduleSlideshow() {
             this.clearSlideshowTimer();
             if (!this.isSlideshowAllowed()) return;
+            const cur = this.app.state.videos[this.app.state.currentIndex];
+            if (cur && cur._isVideo && !cur._isLivePhoto) return;
             const step = this.getGalleryStep();
             if (this.app.state.currentIndex + step >= this.app.state.videos.length) return;
             this.slideshowTimer = setTimeout(() => {
@@ -79,19 +89,21 @@
 
         restartPhotoMotion(img) {
             if (!img || !this.app) return;
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const intervalSec = this.clampSlideshowInterval(this.app.config.slideshowInterval);
+            const clockStyle = document.getElementById('app')?.dataset.clockStyle || '0';
+            if (clockStyle !== '1' || intervalSec > 120 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 img.classList.remove('photo-motion');
                 img.style.transform = '';
                 return;
             }
-            img.style.setProperty('--photo-motion-duration', `${this.clampSlideshowInterval(this.app.config.slideshowInterval)}s`);
+            img.style.setProperty('--photo-motion-duration', '15s');
             img.classList.remove('photo-motion');
             void img.offsetWidth;
             img.classList.add('photo-motion');
         }
 
         restartSlideMotion(slotIndex) {
-            ['', '2'].forEach((suffix) => {
+            ['', '2', '3'].forEach((suffix) => {
                 const img = document.getElementById(`thumb${suffix}-${slotIndex}`);
                 if (img && img.getAttribute('src')) this.restartPhotoMotion(img);
             });
@@ -114,7 +126,99 @@
 
         getPhotoMetadataText(item) {
             if (!item?.Id) return '-';
-            return this.photoMetadataCache.get(String(item.Id))?.text || '-';
+            const cached = this.photoMetadataCache.get(String(item.Id));
+            if (cached?.text && cached.text !== '-') return cached.text;
+            const summary = this.getPhotoMetaSummary(item);
+            if (!summary.hasAny) return cached?.text || '-';
+            const parts = [];
+            if (summary.desc) parts.push(summary.desc);
+            if (summary.exif) parts.push(summary.exif);
+            if (summary.tags) parts.push(summary.tags);
+            return parts.join('\n') || '-';
+        }
+
+        formatMetaDate(raw) {
+            if (!raw) return '';
+            const s = String(raw).trim();
+            const m = s.match(/^(\d{4})[-:/](\d{2})[-:/](\d{2})(?:[T\s]+(\d{2}):(\d{2}))?/);
+            if (!m) return '';
+            return m[4] ? `${m[1]}.${m[2]}.${m[3]} ${m[4]}:${m[5]}` : `${m[1]}.${m[2]}.${m[3]}`;
+        }
+
+        getBrandIconSlug(item, raw = {}) {
+            const make = String(item?.CameraMake || raw.make || '');
+            const model = String(item?.CameraModel || raw.model || '');
+            const text = `${make} ${model}`.toLowerCase().trim();
+            if (!text) return '';
+            const rules = [
+                [/\b(leica|d-lux|q2|q3|m10|m11|sl2|sl3)\b/, 'leica'],
+                [/\b(fujifilm|fuji|x-t|x-h|x-s|x-e|x-pro|x100|gfx)\b/, 'fujifilm'],
+                [/\b(nikon|coolpix|z\s?[5-9]|d[3-8]\d\d)\b/, 'nikon'],
+                [/\b(sony|ilce|zv-|dsc-|alpha)\b/, 'sony'],
+                [/\b(panasonic|lumix|dc-s|dc-g|dmc-)\b/, 'panasonic'],
+                [/\b(dji|osmo|mavic|hasselblad.*l\d)\b/, 'dji'],
+                [/\b(apple|iphone|ipad)\b/, 'apple'],
+                [/\b(huawei|honor.*magic\s?0|mate\s?\d|pura\s?\d|p\d\d\s?pro)\b/, 'huawei'],
+                [/\b(honor)\b/, 'honor'],
+                [/\b(xiaomi|redmi|poco|mi\s?\d|mix\s?\d)\b/, 'xiaomi'],
+                [/\b(oneplus)\b/, 'oneplus'],
+                [/\b(oppo|find\s?x|reno)\b/, 'oppo'],
+                [/\b(vivo|iqoo|x\d\d\d?\s?(pro|ultra)?)\b/, 'vivo'],
+                [/\b(samsung|galaxy|sm-[a-z]\d)\b/, 'samsung'],
+                [/\b(google|pixel)\b/, 'google'],
+                [/\b(motorola|moto\s)\b/, 'motorola'],
+                [/\b(nokia)\b/, 'nokia']
+            ];
+            for (const [re, slug] of rules) {
+                if (re.test(text)) return slug;
+            }
+            return '';
+        }
+
+        getBrandIconHtml(slug) {
+            if (!slug) return '';
+            return `<span class="brand-icon" style="--brand-url:url('img/brands/${slug}.svg')" role="img" aria-label="${slug}"></span>`;
+        }
+
+        getPhotoMetaSummary(item) {
+            if (!item) return { title: '', label: '', desc: '', params: '', paramItems: [], dateText: '', exif: '', tags: '', model: '', badgeSvg: '', hasAny: false };
+            const cached = item.Id ? this.photoMetadataCache.get(String(item.Id)) : null;
+            const raw = cached?.raw || {};
+            const title = (item._isBing && item.Name) ? String(item.Name).trim() : (this.getPhotoDisplayName(item) || '');
+            const cleanTitle = title === '-' ? '' : title;
+            const overview = (item.Overview || raw.description || '').toString().trim();
+            const tagsArr = Array.isArray(item.Tags) ? item.Tags.filter(Boolean) : [];
+            const tags = tagsArr.length ? tagsArr.join(' · ') : (raw.keywords ? String(raw.keywords).trim() : '');
+            const make = item.CameraMake || raw.make || '';
+            const model = item.CameraModel || raw.model || '';
+            const camera = [make, model && !String(model).toLowerCase().startsWith(String(make).toLowerCase()) ? model : (make ? '' : model)].filter(Boolean).join(' ').trim();
+            const pArr = [];
+            const focal = item.FocalLength ?? raw.focalLength;
+            const fNum = item.Aperture ?? raw.fNumber;
+            const exp = item.ExposureTime ?? raw.exposureTime;
+            const iso = item.IsoSpeedRating ?? (Array.isArray(raw.iso) ? raw.iso[0] : raw.iso);
+            if (focal) pArr.push(`${Number(focal).toFixed(0)}mm`);
+            if (fNum) pArr.push(`f/${Number(fNum).toFixed(1).replace(/\.0$/, '')}`);
+            if (exp) pArr.push(this.formatExposure(exp));
+            if (iso) pArr.push(`ISO\u00a0${iso}`);
+            const params = pArr.join('  ');
+            const dateText = this.formatMetaDate(raw.dateTimeOriginal || raw.dateTime || item.PremiereDate || item.DateCreated || '');
+            const exif = [camera, params].filter(Boolean).join(' · ');
+            const label = camera || cleanTitle;
+            const hasAny = Boolean(overview || exif || tags || dateText || label);
+            return {
+                title: cleanTitle,
+                label,
+                desc: overview,
+                params,
+                paramItems: pArr,
+                dateText,
+                exif,
+                tags,
+                model: camera,
+                badgeSvg: this.getBrandIconHtml(this.getBrandIconSlug(item, raw)),
+                hasAny
+            };
         }
 
         buildPhotoDownloadUrl(item) {
@@ -129,7 +233,7 @@
         }
 
         ensurePhotoMetadata(item, shouldRefreshUi = false) {
-            if (!item?.Id || !this.app) return;
+            if (!item?.Id || !this.app || item._isVideo) return;
             const id = String(item.Id);
             const cached = this.photoMetadataCache.get(id);
             if (cached) return;
@@ -139,15 +243,18 @@
             const controller = new AbortController();
             this.photoMetadataControllers.set(id, controller);
             this.loadPhotoMetadata(item, controller.signal)
-                .then(text => {
-                    this.photoMetadataCache.set(id, { status: 'done', text: text || '-' });
+                .then(res => {
+                    const text = typeof res === 'string' ? res : (res?.text || '-');
+                    const raw = (res && typeof res === 'object' && res.raw) ? res.raw : {};
+                    this.photoMetadataCache.set(id, { status: 'done', text, raw });
                 })
                 .catch((error) => {
                     if (error?.name === 'AbortError') this.photoMetadataCache.delete(id);
-                    else this.photoMetadataCache.set(id, { status: 'error', text: '-' });
+                    else this.photoMetadataCache.set(id, { status: 'error', text: '-', raw: {} });
                 })
                 .finally(() => {
                     this.photoMetadataControllers.delete(id);
+                    if (typeof this.app.refreshFrameMeta === 'function') this.app.refreshFrameMeta(item);
                     if (this.app.state.videos[this.app.state.currentIndex]?.Id === item.Id && typeof this.app.updateUI === 'function') {
                         this.app.updateUI();
                     }
@@ -155,6 +262,7 @@
         }
 
         async loadPhotoMetadata(item, signal) {
+            if (item?._isVideo) return '-';
             const url = this.buildPhotoDownloadUrl(item);
             if (!url) return '-';
             // OpenList 直链只带 Range，避免把 Emby 鉴权头泄露给存储源并触发无谓的 CORS 预检
@@ -198,7 +306,8 @@
 
             const exif = exifChunks.length ? this.parseExifTiff(exifChunks[0]) : {};
             const xmp = xmpChunks.length ? this.parseXmpPacket(xmpChunks[0]) : {};
-            return this.formatPhotoMetadata({ ...exif, ...xmp });
+            const raw = { ...exif, ...xmp };
+            return { text: this.formatPhotoMetadata(raw), raw };
         }
 
         asciiFromBytes(bytes, start, end) {
@@ -332,6 +441,8 @@
             let x0 = 0, y0 = 0;
             let t0 = 0;
             let clickTimer = null;
+            let comboTimer = null;
+            let inCombo = false;
             let clickCount = 0;
             let lastTap = { x: 0, y: 0 };
             let gestureActive = false;
@@ -390,6 +501,12 @@
 
                 if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 8) {
                     if (e.cancelable) e.preventDefault();
+                } else if (Math.abs(diffY) > Math.abs(diffX) && Math.abs(diffY) > 8) {
+                    // 阻止移动端浏览器把纵向滑动吞成下拉刷新/回弹，确保触发 touchend
+                    const appEl = document.getElementById('app');
+                    if (appEl && appEl.classList.contains('interface-hidden') && e.cancelable) {
+                        e.preventDefault();
+                    }
                 }
             };
 
@@ -408,17 +525,29 @@
                     diffX < 0 ? (this.app.nextVideo && this.app.nextVideo()) : (this.app.prevVideo && this.app.prevVideo());
                     return;
                 }
-
-                // 次手势上下滑动：切换播放列表 / 媒体源相册弹窗
-                if (Math.abs(diffY) > 50 && Math.abs(diffY) > Math.abs(diffX)) {
-                    if (typeof this.app.toggleModal === 'function') {
-                        this.app.toggleModal('libraryModal', true);
+                // 全屏相框模式下上下滑动：纯画幅(0) ⇄ 仅时钟(1) ⇄ 时钟+简介(2)
+                if (Math.abs(diffY) > 36 && Math.abs(diffY) > Math.abs(diffX)) {
+                    const appEl = document.getElementById('app');
+                    if (appEl && appEl.classList.contains('interface-hidden')) {
+                        if (typeof this.app.stepFrameHud === 'function') {
+                            this.app.stepFrameHud(diffY < 0 ? 1 : -1);
+                            return;
+                        }
+                        if (typeof this.app.toggleFrameMeta === 'function') {
+                            this.app.toggleFrameMeta(diffY < 0);
+                            return;
+                        }
                     }
-                    return;
                 }
 
-                if (Math.abs(diffX) < 10 && Math.abs(diffY) < 10 && time < 300) {
+                if (Math.abs(diffX) < 25 && Math.abs(diffY) < 25 && time < 300) {
                     lastTap = { x: t.clientX, y: t.clientY };
+                    if (inCombo && isCenterTap(t.clientX, t.clientY)) {
+                        clearTimeout(comboTimer);
+                        comboTimer = setTimeout(() => { inCombo = false; }, 500);
+                        this.handleDoubleTap(t.clientX, t.clientY);
+                        return;
+                    }
                     clickCount++;
                     if (clickCount === 1) {
                         clickTimer = setTimeout(() => {
@@ -435,6 +564,9 @@
                         clearTimeout(clickTimer);
                         clickCount = 0;
                         if (isCenterTap(t.clientX, t.clientY)) {
+                            inCombo = true;
+                            clearTimeout(comboTimer);
+                            comboTimer = setTimeout(() => { inCombo = false; }, 500);
                             this.handleDoubleTap(t.clientX, t.clientY);
                         } else if (typeof this.app.showInterfaceTemp === 'function') {
                             this.app.showInterfaceTemp();
@@ -491,14 +623,9 @@
 
         async handleDoubleTap(x, y) {
             if (!this.app) return;
-            // 1. 点赞动画 DOM 生成 (纯 SVG + 高性能 GPU 动画)
-            const heart = document.createElement('div');
-            heart.className = 'heart-anim absolute pointer-events-none z-50';
-            heart.style.cssText = `left:${x - 32}px;top:${y - 32}px;--rot:${Math.floor(Math.random() * 40) - 20}deg`;
-            heart.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="drop-shadow-xl"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
-            const appEl = document.getElementById('app');
-            if (appEl) appEl.appendChild(heart);
-            heart.addEventListener('animationend', () => heart.remove());
+            if (window.InputManager?.spawnHeart) {
+                window.InputManager.spawnHeart(x, y);
+            }
 
             // 2. 自动标记收藏（如未收藏则添加）
             const currentPhoto = this.app.state.videos[this.app.state.currentIndex];

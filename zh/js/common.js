@@ -199,10 +199,32 @@
             const host = server.split(':')[0];
             const isIP = /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(host) || host === 'localhost' || host === '127.0.0.1';
             const hasExplicitPort = server.includes(':');
+            const isLocalHost = host === location.hostname;
+            const explicitPort = hasExplicitPort ? server.split(':')[1] : '';
+            const isPrivateOrVpnIp = (h) => {
+                if (h === 'localhost' || h === '127.0.0.1') return true;
+                const p = h.split('.').map(Number);
+                if (p.length !== 4 || p.some(n => isNaN(n) || n < 0 || n > 255)) return false;
+                return p[0] === 10 || p[0] === 127 ||
+                    (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
+                    (p[0] === 192 && p[1] === 168) ||
+                    (p[0] === 169 && p[1] === 254) ||
+                    (p[0] === 100 && p[1] >= 64 && p[1] <= 127);
+            };
+            const lanProxyBase = location.pathname.includes('/app/juneix-embyx') ? (location.origin + '/app/juneix-embyx/proxy/lan/') : '';
 
-            if (location.protocol === 'https:' && isIP) {
+            if (location.protocol === 'https:' && isIP && isLocalHost && (!explicitPort || explicitPort === '8096')) {
                 server = location.origin + '/app/juneix-embyx/proxy/8096';
                 isAutoFilled = true;
+            } else if (location.protocol === 'https:' && lanProxyBase && isIP && isPrivateOrVpnIp(host)) {
+                const targetHost = host === 'localhost' ? '127.0.0.1' : host;
+                if (hasExplicitPort) {
+                    server = `${lanProxyBase}${targetHost}:${explicitPort}`;
+                } else {
+                    candidates = AUTO_PORTS.map(port => `${lanProxyBase}${targetHost}:${port}`);
+                    server = candidates[0];
+                    isAutoFilled = true;
+                }
             } else if (isIP && !hasExplicitPort) {
                 candidates = AUTO_PORTS.map(port => `http://${host}:${port}`);
                 server = candidates[0];
@@ -211,6 +233,19 @@
                 // 域名按 HTTPS 默认 443；显式写了端口的原样保留，不猜
                 server = (isIP ? 'http://' : 'https://') + server;
             }
+        } else if (server && server.startsWith('http://') && location.protocol === 'https:' && location.pathname.includes('/app/juneix-embyx')) {
+            try {
+                const u = new URL(server);
+                const h = u.hostname;
+                const p = h.split('.').map(Number);
+                const isPriv = h === 'localhost' || (p.length === 4 && (p[0] === 10 || p[0] === 127 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 169 && p[1] === 254) || (p[0] === 100 && p[1] >= 64 && p[1] <= 127)));
+                if (isPriv) {
+                    const port = u.port || '80';
+                    const targetHost = h === 'localhost' ? '127.0.0.1' : h;
+                    const suffix = u.pathname && u.pathname !== '/' ? u.pathname.replace(/\/+$/, '') : '';
+                    server = `${location.origin}/app/juneix-embyx/proxy/lan/${targetHost}:${port}${suffix}`;
+                }
+            } catch (e) {}
         }
         return { server, isAutoFilled, candidates };
     }
@@ -516,6 +551,12 @@
         return fixUrlForJellyfin(`${server}/emby/Persons/${encodeURIComponent(personName)}/Images/Primary`);
     }
 
+    function getFolderImageUrl(server, folderId, token, maxWidth = 160) {
+        if (!server || !folderId) return '';
+        const q = token ? `?maxWidth=${maxWidth}&api_key=${encodeURIComponent(token)}` : `?maxWidth=${maxWidth}`;
+        return fixUrlForJellyfin(`${server}/emby/Items/${encodeURIComponent(folderId)}/Images/Primary${q}`);
+    }
+
     // 10. PWA 安装提示与环境感知控制器（支持 Chromium beforeinstallprompt + iOS/其他浏览器图文引导，云构建 APK 静默跳过）
     const PWA_BANNER_DISMISSED_KEY = 'embyx_pwa_banner_dismissed';
     let _deferredInstallPrompt = null;
@@ -720,7 +761,632 @@
     }
 
     // Mount to global window
+    function getDeviceName() {
+        const ua = navigator.userAgent;
+        if (/android/i.test(ua)) {
+            const match = ua.match(/\(([^)]+)\)/);
+            if (match && match[1]) {
+                const parts = match[1].split(';');
+                for (let p of parts) {
+                    p = p.trim();
+                    if (/^linux/i.test(p) || /^u$/i.test(p) || /^android/i.test(p) || /^[a-z]{2}-[a-z]{2}$/i.test(p) || /wv/.test(p)) continue;
+                    const model = p.split('Build/')[0].trim();
+                    if (model) return `Android (${model})`;
+                }
+            }
+            return 'Android';
+        } else if (/ipad|macintosh/i.test(ua) && navigator.maxTouchPoints > 1) {
+            return 'iPad';
+        } else if (/iphone/i.test(ua)) {
+            return 'iPhone';
+        } else if (/macintosh/i.test(ua)) {
+            return 'macOS';
+        } else if (/windows/i.test(ua)) {
+            return 'Windows';
+        }
+        return 'Web Browser';
+    }
+
+    function extractFolderName(path) {
+        if (!path || typeof path !== 'string') return '';
+        const parts = path.replace(/\\/g, '/').split('/').filter(Boolean);
+        return parts.length >= 2 ? parts[parts.length - 2] : '';
+    }
+
+    function getAvatarInitial(name) {
+        if (!name) return '#';
+        const cleaned = String(name).replace(/^[\s@#\[\(（【·\-_]+/, '').trim() || String(name).trim();
+        const chars = Array.from(cleaned);
+        return chars.length > 0 ? chars[0].toUpperCase() : '#';
+    }
+
+    function describeDeleteFailure(reason, status) {
+        switch (reason) {
+            case 'forbidden': return '❌ 权限不足，请使用有删除权限的账号';
+            case 'not-found': return '❌ 文件不存在或已被删除';
+            case 'server-error': return `❌ 服务端删除失败 (${status})，请检查媒体库文件权限`;
+            case 'unsupported': return '❌ 当前存储源不支持删除';
+            case 'network': return '❌ 删除失败：网络错误';
+            default: return `❌ 删除失败 (${status})`;
+        }
+    }
+
+    function applyQueueKeepingCurrent(state, items) {
+        const idx = state.currentIndex;
+        const current = state.videos[idx];
+        if (!current) {
+            state.videos = items;
+            state.currentIndex = 0;
+            return;
+        }
+        const prefix = state.videos.slice(0, idx);
+        const seen = new Set(prefix.map(v => String(v.Id)));
+        seen.add(String(current.Id));
+        const rest = items.filter(v => !seen.has(String(v.Id)));
+        state.videos = [...prefix, current, ...rest];
+    }
+
+    async function removeAllPlaylistsFromItem(app, itemId) {
+        const itemIdStr = String(itemId);
+        const set = app.state.itemPlaylistsMap[itemIdStr];
+        if (!set || set.size === 0) return;
+        const playlistIds = Array.from(set);
+        const { server, token } = app.config;
+        try {
+            app.toggleLoading(true);
+            await Promise.all(playlistIds.map(async plId => {
+                try {
+                    await fetch(
+                        `${server}/emby/Playlists/${plId}/Items?ItemIds=${itemId}&EntryIds=${itemId}&api_key=${token}`,
+                        {
+                            method: 'DELETE',
+                            headers: app.getAuthHeaders(token)
+                        }
+                    );
+                } catch (e) {}
+            }));
+            app.state.itemPlaylistsMap[itemIdStr].clear();
+            app.showToast('已清空所有归类播放列表');
+            app.updateUI();
+        } catch (e) {
+            app.showToast('移除失败');
+        } finally {
+            app.toggleLoading(false);
+        }
+    }
+
+    async function toggleItemPlaylist(app, playlistId, playlistName, itemId, isRemove, isQuickAdd = false) {
+        const { server, token, userId } = app.config;
+        const itemIdStr = String(itemId);
+        const plIdStr = String(playlistId);
+
+        try {
+            if (isQuickAdd) app.toggleLoading(true);
+
+            let res;
+            if (isRemove) {
+                res = await fetch(
+                    `${server}/emby/Playlists/${playlistId}/Items?ItemIds=${itemId}&EntryIds=${itemId}&api_key=${token}`,
+                    {
+                        method: 'DELETE',
+                        headers: app.getAuthHeaders(token)
+                    }
+                );
+            } else {
+                res = await fetch(
+                    `${server}/emby/Playlists/${playlistId}/Items?Ids=${itemId}&UserId=${userId}&api_key=${token}`,
+                    {
+                        method: 'POST',
+                        headers: app.getAuthHeaders(token)
+                    }
+                );
+            }
+
+            if (res.ok) {
+                if (!app.state.itemPlaylistsMap[itemIdStr]) app.state.itemPlaylistsMap[itemIdStr] = new Set();
+
+                if (isRemove) {
+                    app.state.itemPlaylistsMap[itemIdStr].delete(plIdStr);
+                    app.showToast(`已从「${playlistName}」中移除`);
+                } else {
+                    app.state.itemPlaylistsMap[itemIdStr].add(plIdStr);
+                    app.state.lastSelectedPlaylist = { id: playlistId, name: playlistName };
+                    app.showToast(`✅ 已添加到「${playlistName}」`);
+                }
+
+                app.updateUI();
+                if (!isQuickAdd) {
+                    app.showAddToPlaylist();
+                }
+            } else {
+                app.showToast(isRemove ? '移除失败' : '添加失败');
+            }
+        } catch (e) {
+            app.showToast('网络错误');
+        } finally {
+            if (isQuickAdd) app.toggleLoading(false);
+        }
+    }
+
+    async function initGlobalPlaylistIndex(app) {
+        if (getServerType() === 'openlist') return;
+        const { server, token, userId } = app.config;
+        if (!server || !token || !userId) return;
+        try {
+            const res = await fetch(`${server}/emby/Users/${userId}/Items?Recursive=true&IncludeItemTypes=Playlist&api_key=${token}`, {
+                headers: app.getAuthHeaders(token)
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            const playlists = data.Items || [];
+            
+            const map = {};
+            await Promise.all(playlists.map(async pl => {
+                try {
+                    const cRes = await fetch(`${server}/emby/Playlists/${pl.Id}/Items?UserId=${userId}&api_key=${token}&Limit=10000&Fields=Id`, {
+                        headers: app.getAuthHeaders(token)
+                    });
+                    if (cRes.ok) {
+                        const cData = await cRes.json();
+                        if (cData.Items) {
+                            cData.Items.forEach(item => {
+                                const itemIdStr = String(item.Id);
+                                if (!map[itemIdStr]) map[itemIdStr] = new Set();
+                                map[itemIdStr].add(String(pl.Id));
+                            });
+                        }
+                    }
+                } catch(e) {}
+            }));
+            app.state.itemPlaylistsMap = map;
+            app.updateUI();
+        } catch(e) {}
+    }
+
+    async function createNewPlaylist(app, itemId, cacheKey = 'emby_views_cache') {
+        const name = prompt('请输入新播放列表名称：');
+        if (!name || !name.trim()) return;
+        const playlistName = name.trim();
+        const { server, token, userId } = app.config;
+        try {
+            app.toggleLoading(true);
+            const res = await fetch(
+                `${server}/emby/Playlists?Name=${encodeURIComponent(playlistName)}&Ids=${itemId}&UserId=${userId}&api_key=${token}`,
+                {
+                    method: 'POST',
+                    headers: app.getAuthHeaders(token)
+                }
+            );
+            if (res.ok) {
+                const data = await res.json();
+                const plId = data.Id;
+                app.showToast(`✅ 已创建并加入「${playlistName}」`);
+                localStorage.removeItem(cacheKey);
+                
+                // 关联记录
+                const itemIdStr = String(itemId);
+                if (!app.state.itemPlaylistsMap[itemIdStr]) app.state.itemPlaylistsMap[itemIdStr] = new Set();
+                if (plId) app.state.itemPlaylistsMap[itemIdStr].add(String(plId));
+                if (plId) app.state.lastSelectedPlaylist = { id: plId, name: playlistName };
+                
+                app.updateUI();
+                app.toggleModal('addToPlaylistModal', false);
+            } else {
+                app.showToast('创建播放列表失败');
+            }
+        } catch (e) {
+            app.showToast('网络错误');
+        } finally {
+            app.toggleLoading(false);
+        }
+    }
+
+    async function showAddToPlaylist(app, cacheKey = 'emby_views_cache') {
+        if (getServerType() === 'openlist') {
+            const canWrite = window.OpenListManager ? await window.OpenListManager.fetchCanWrite() : false;
+            if (!canWrite) {
+                app.showToast('账号无写入权限');
+                return;
+            }
+            const item = app.state.videos[app.state.currentIndex];
+            if (!item) return;
+            const playlists = await window.OpenListManager.loadPlaylists();
+            const list = document.getElementById('playlistAddList');
+            if (!list) return;
+            list.innerHTML = '';
+            const headerCreateBtn = document.getElementById('modalCreatePlaylistBtn');
+            if (headerCreateBtn) {
+                headerCreateBtn.onclick = async () => {
+                    const name = (prompt('输入新播放列表名称') || '').trim();
+                    if (!name) return;
+                    const r = await window.OpenListManager.savePlaylist(name, [String(item.Id)]);
+                    if (!r.ok) { app.showToast('账号无写入权限'); return; }
+                    app.showToast(`已添加到「${name}」`);
+                    app.toggleModal('addToPlaylistModal', false);
+                };
+            }
+            if (!playlists.length) {
+                const emptyTip = document.createElement('div');
+                emptyTip.className = 'col-span-2 p-3 text-center text-gray-400 text-xs';
+                emptyTip.textContent = '暂无播放列表，点右上角新建';
+                list.appendChild(emptyTip);
+            } else {
+                playlists.forEach(pl => {
+                    const has = pl.items.includes(String(item.Id));
+                    const div = document.createElement('div');
+                    div.setAttribute('tabindex', '0');
+                    div.className = `focusable-item p-2.5 rounded cursor-pointer text-sm flex items-center gap-2 ${has ? 'bg-primary/20 text-primary font-bold border border-primary/50' : 'bg-white/10 text-gray-200 hover:bg-white/20'}`;
+                    div.textContent = pl.Name;
+                    div.onclick = async () => {
+                        const nextItems = has ? pl.items.filter(x => x !== String(item.Id)) : [...pl.items, String(item.Id)];
+                        const r = await window.OpenListManager.savePlaylist(pl.Name, nextItems);
+                        if (!r.ok) { app.showToast('账号无写入权限'); return; }
+                        app.showToast(has ? `已移出「${pl.Name}」` : `已添加到「${pl.Name}」`);
+                        app.toggleModal('addToPlaylistModal', false);
+                    };
+                    list.appendChild(div);
+                });
+            }
+            app.toggleModal('addToPlaylistModal', true);
+            return;
+        }
+        const item = app.state.videos[app.state.currentIndex];
+        if (!item) return;
+
+        const list = document.getElementById('playlistAddList');
+        if (!list) return;
+
+        let playlists = [];
+        const cachedStr = localStorage.getItem(cacheKey);
+        if (cachedStr) {
+            try {
+                const cached = JSON.parse(cachedStr);
+                playlists = cached.playlists?.Items || [];
+            } catch (e) {}
+        }
+
+        if (playlists.length === 0) {
+            try {
+                app.toggleLoading(true);
+                const { server, token, userId } = app.config;
+                const res = await fetch(
+                    `${server}/emby/Users/${userId}/Items?Recursive=true&IncludeItemTypes=Playlist&api_key=${token}`,
+                    { headers: app.getAuthHeaders(token) }
+                );
+                if (res.ok) playlists = (await res.json()).Items || [];
+            } catch (e) {
+                app.showToast('获取播放列表失败');
+            } finally {
+                app.toggleLoading(false);
+            }
+        }
+
+        // 直接从全量内存反向索引中读取当前视频所在的播放列表
+        const itemIdStr = String(item.Id);
+        const containedSet = app.state.itemPlaylistsMap[itemIdStr] || new Set();
+
+        // 排序：上次选择的播放列表优先置顶
+        if (app.state.lastSelectedPlaylist) {
+            const lastIdStr = String(app.state.lastSelectedPlaylist.id);
+            playlists.sort((a, b) => {
+                if (String(a.Id) === lastIdStr) return -1;
+                if (String(b.Id) === lastIdStr) return 1;
+                return 0;
+            });
+        }
+
+        list.innerHTML = '';
+        const headerCreateBtn = document.getElementById('modalCreatePlaylistBtn');
+        if (headerCreateBtn) headerCreateBtn.onclick = () => app.createNewPlaylist(item.Id);
+
+        // 2. 渲染已有播放列表
+        if (playlists.length === 0) {
+            const emptyTip = document.createElement('div');
+            emptyTip.className = 'col-span-2 p-3 text-center text-gray-400 text-xs';
+            emptyTip.textContent = '暂无已有播放列表';
+            list.appendChild(emptyTip);
+        } else {
+            playlists.forEach(pl => {
+                const plIdStr = String(pl.Id);
+                const isContained = containedSet.has(plIdStr);
+                const isLastSelected = app.state.lastSelectedPlaylist && String(app.state.lastSelectedPlaylist.id) === plIdStr;
+
+                const div = document.createElement('div');
+                div.setAttribute('tabindex', '0');
+                div.className = `focusable-item p-2.5 rounded-xl cursor-pointer text-sm flex items-center gap-2 transition-all active:scale-95 ${
+                    isContained 
+                        ? 'bg-primary/20 text-primary font-bold border border-primary/40' 
+                        : isLastSelected
+                            ? 'bg-white/15 text-white border border-primary/40'
+                            : 'bg-white/10 text-gray-200 hover:bg-white/15 border border-white/5'
+                }`;
+                
+                div.innerHTML = `
+                    <i data-lucide="${isContained ? 'check-circle' : 'list-video'}" class="w-4 h-4 flex-shrink-0 ${isContained ? 'text-primary' : ''}"></i>
+                    <span class="flex-1 truncate">${pl.Name}</span>
+                    ${isLastSelected ? '<span class="text-[10px] bg-primary/30 text-primary px-1.5 py-0.5 rounded">上次</span>' : ''}
+                `;
+                div.onclick = () => app.toggleItemPlaylist(pl.Id, pl.Name, item.Id, isContained);
+                list.appendChild(div);
+            });
+        }
+        lucide.createIcons({ nameAttr: 'data-lucide', nodes: [document.getElementById('addToPlaylistModal')] });
+        app.toggleModal('addToPlaylistModal', true);
+    }
+
+    async function toggleFavorite(app) {
+        if (EmbyXCommon.getServerType() === 'openlist') {
+            const item = app.state.videos[app.state.currentIndex];
+            if (!item || !window.OpenListManager) return;
+            const id = String(item.Id);
+            if (!item.UserData) item.UserData = {};
+            const nextFav = item.UserData.IsFavorite !== true;
+            const nextSet = new Set(app.state.favorites);
+            if (nextFav) nextSet.add(id); else nextSet.delete(id);
+            const r = await window.OpenListManager.saveFavorites(nextSet);
+            if (!r.ok) {
+                app.showToast('账号无写入权限');
+                return;
+            }
+            item.UserData.IsFavorite = nextFav;
+            app.state.favorites = nextSet;
+            app.showToast(nextFav ? '❤️ 已收藏' : '取消收藏');
+            app.updateUI();
+            return;
+        }
+        const item = app.state.videos[app.state.currentIndex];
+        if (!item) return;
+        const id = String(item.Id);
+        // 以 Emby API 的 UserData.IsFavorite 为单一数据源
+        if (!item.UserData) item.UserData = {};
+        const isFav = item.UserData.IsFavorite === true;
+        const { server, token, userId } = app.config;
+
+        // 乐观更新：先修改内存和 UI
+        item.UserData.IsFavorite = !isFav;
+        if (!isFav) {
+            app.state.favorites.add(id);
+            app.showToast('❤️ 已收藏');
+        } else {
+            app.state.favorites.delete(id);
+            app.showToast('取消收藏');
+        }
+        app.updateUI();
+
+        // 远端同步 Emby API
+        if (server && token && userId) {
+            try {
+                const ok = await EmbyXCommon.syncFavoriteStatus({ ...app.config, itemId: id, isFav: !isFav });
+                if (!ok) {
+                    // 远端失败，回滚内存状态
+                    item.UserData.IsFavorite = isFav;
+                    if (isFav) app.state.favorites.add(id); else app.state.favorites.delete(id);
+                    app.updateUI();
+                    app.showToast('操作失败，请重试');
+                }
+            } catch (e) {
+                console.error('收藏同步失败:', e);
+                item.UserData.IsFavorite = isFav;
+                if (isFav) app.state.favorites.add(id); else app.state.favorites.delete(id);
+                app.updateUI();
+                app.showToast('操作失败，请重试');
+            }
+        }
+    }
+
+    function shuffleAroundCurrent(state) {
+        const idx = state.currentIndex;
+        const cur = state.videos[idx];
+        // 整体洗牌
+        for (let i = state.videos.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [state.videos[i], state.videos[j]] = [state.videos[j], state.videos[i]];
+        }
+        // 将当前视频放回其在数组中的原位置
+        const newPos = state.videos.findIndex(v => v.Id === cur.Id);
+        [state.videos[newPos], state.videos[idx]] = [state.videos[idx], state.videos[newPos]];
+    }
+
+    async function fetchPersonInfo(app, videoData, includePeopleAlways = false) {
+        const btn = document.getElementById('personBtn');
+        const img = document.getElementById('personAvatar');
+        if (!btn || !img) return;
+
+        btn.classList.add('hidden');
+        btn.dataset.authorType = '';
+        btn.dataset.personName = '';
+        btn.dataset.folderId = '';
+        btn.dataset.folderName = '';
+        app.recalculateMetaInfoHeight();
+        if (!videoData || !videoData.Id) return;
+
+        const isPlayerOne = !!(window.DonateManager && window.DonateManager.isPlayerOne());
+        const isOpenList = !!(videoData._isOpenList || EmbyXCommon.getServerType() === 'openlist');
+        const currentId = String(videoData.Id);
+        btn.dataset.videoId = currentId;
+
+        if (isOpenList) {
+            if (!isPlayerOne) return;
+            const folderPath = videoData._folderPath || '';
+            const curLibPath = app.state.currentLibraryId && app.state.currentLibraryId !== 'favorites'
+                ? String(app.state.currentLibraryId)
+                : (localStorage.getItem('openlist_base_path') || '/');
+            if (!folderPath || folderPath === '/' || folderPath === curLibPath) return;
+            const folderName = videoData._folderName || app._extractFolderName(videoData.Path) || folderPath.split('/').filter(Boolean).pop() || '';
+            if (!folderName) return;
+            app._showAuthorAvatar({
+                type: 'folder',
+                name: folderName,
+                imageUrl: videoData._folderThumb || '',
+                folderId: folderPath,
+                isOpenList: true
+            });
+            return;
+        }
+
+        try {
+            const { server, token, userId } = app.config;
+            if (!server || !token || !userId) return;
+
+            const fields = (isPlayerOne || includePeopleAlways) ? 'People,Tags,TagItems,ParentId' : 'Tags,TagItems';
+            const res = await fetch(`${server}/emby/Users/${userId}/Items/${currentId}?api_key=${token}&Fields=${fields}`, {
+                headers: app.getAuthHeaders(token)
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (btn.dataset.videoId !== currentId) return;
+
+                let hasNewTags = false;
+                if (data.Tags && data.Tags.length > 0) { videoData.Tags = data.Tags; hasNewTags = true; }
+                if (data.TagItems && data.TagItems.length > 0) { videoData.TagItems = data.TagItems; hasNewTags = true; }
+                if (hasNewTags) app.updateUI();
+
+                if (!isPlayerOne) return;
+
+                // 优先合集文件夹（范围精准、兼容 collection.nfo），无子文件夹再回退演员
+                const parentId = data.ParentId || videoData.ParentId;
+                const curLibId = app.state.currentLibraryId ? String(app.state.currentLibraryId) : '';
+                if (parentId && String(parentId) !== curLibId) {
+                    const folderName = app._extractFolderName(data.Path || videoData.Path);
+                    if (folderName) {
+                        const isKnownMissing = !!(app._missingFolderThumbs && app._missingFolderThumbs.has(String(parentId)));
+                        const folderImgUrl = isKnownMissing ? '' : EmbyXCommon.getFolderImageUrl(server, parentId, token, 160);
+                        app._showAuthorAvatar({
+                            type: 'folder',
+                            name: folderName,
+                            imageUrl: folderImgUrl,
+                            folderId: parentId,
+                            isOpenList: false
+                        });
+                        return;
+                    }
+                }
+
+                const person = data.People && data.People.length > 0 ? data.People[0] : null;
+                if (person && person.Name) {
+                    app._showAuthorAvatar({
+                        type: 'person',
+                        name: person.Name,
+                        imageUrl: EmbyXCommon.getPersonImageUrl(server, person.Name)
+                    });
+                }
+            }
+        } catch (e) {
+            console.error('加载人物元数据失败:', e);
+        }
+    }
+
+    async function fetchRandomItems(app, libraryId, limit, isShuffleBatch = false, tag = null, person = null, ids = null, queryOpts = {}) {
+        const { server, token, userId } = app.config;
+        const headers = app.getAuthHeaders(token);
+        let scope = '';
+        if (tag) scope += `&Tags=${encodeURIComponent(tag)}`;
+        else if (person) scope += `&Person=${encodeURIComponent(person)}`;
+        else if (ids) scope += `&Ids=${ids}`;
+        else if (libraryId && libraryId !== 'favorites') scope += `&ParentId=${libraryId}`;
+        else if (libraryId === 'favorites') scope += `&Filters=IsFavorite`;
+        const base = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=true&IncludeItemTypes=${queryOpts.includeItemTypes || 'Movie,Episode,Video,MusicVideo'}&Fields=${queryOpts.fields || 'Overview,Path,RunTimeTicks,MediaSources,Tags,TagItems,SeriesName,ParentIndexNumber,IndexNumber,ParentId'}${scope}`;
+        const request = async (extra, count) => {
+            const res = await fetch(`${base}${extra}&SortBy=Random&Limit=${count}`, { headers });
+            if (!res.ok) throw new Error(`服务器错误: ${res.status}`);
+            return res.json();
+        };
+
+        const fresh = await request('', limit);
+        // 偏旧取样仅在 Emby 启用：MaxDateCreated 未在 Jellyfin 验证
+        const canBiasOlder = isShuffleBatch && !tag && !person && !ids && getServerType() === 'emby';
+        if (!canBiasOlder) return fresh;
+
+        const olderLimit = Math.min(50, limit);
+        const cutoff = new Date(Date.now() - 180 * 864e5).toISOString();
+        const older = await request(`&MaxDateCreated=${cutoff}`, olderLimit);
+        const seen = new Set();
+        const merged = [];
+        for (const item of [...(older.Items || []), ...(fresh.Items || [])]) {
+            if (seen.has(item.Id)) continue;
+            seen.add(item.Id);
+            merged.push(item);
+            if (merged.length >= limit) break;
+        }
+        for (let i = merged.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [merged[i], merged[j]] = [merged[j], merged[i]];
+        }
+        return { Items: merged, TotalRecordCount: fresh.TotalRecordCount };
+    }
+
+    function getMetaHeightLimitElement(app) {
+        const personBtn = document.getElementById('personBtn');
+        if (personBtn && !personBtn.classList.contains('hidden') && personBtn.offsetParent !== null) {
+            return personBtn.querySelector('div') || personBtn;
+        }
+        return Array.from(document.querySelectorAll('.right-toolbar > div'))
+            .find(el => !el.classList.contains('hidden') && el.offsetParent !== null);
+    }
+
+    function collapseMetaInfo(app) {
+        const { videoTitle, videoDescription, videoDescriptionArea, videoDescriptionScroll } = app.dom;
+        if (!videoTitle || !videoDescription || !videoDescriptionArea || !videoDescriptionScroll) return;
+
+        videoTitle.classList.add('truncate');
+        videoTitle.classList.remove('whitespace-normal', 'break-all');
+        videoDescription.classList.add('line-clamp-2');
+        videoDescriptionArea.classList.remove('bg-black/60', 'backdrop-blur-md', 'rounded-xl', 'border', 'border-white/10', 'shadow-lg', 'overflow-hidden', 'mt-2');
+        videoDescriptionScroll.classList.remove('overflow-y-auto', 'overflow-x-hidden', 'overscroll-contain', 'my-[10px]', 'ml-3', 'mr-1', 'pr-3');
+        videoDescriptionArea.style.maxHeight = '';
+        videoDescriptionScroll.style.maxHeight = '';
+        videoDescriptionScroll.scrollTop = 0;
+    }
+
+    function expandMetaInfo(app) {
+        const { videoTitle, videoDescription, videoDescriptionArea, videoDescriptionScroll } = app.dom;
+        if (!videoTitle || !videoDescription || !videoDescriptionArea || !videoDescriptionScroll) return;
+
+        videoDescription.classList.remove('line-clamp-2');
+        videoTitle.classList.remove('truncate');
+        videoTitle.classList.add('whitespace-normal', 'break-all');
+        videoDescriptionArea.classList.add('bg-black/60', 'backdrop-blur-md', 'rounded-xl', 'border', 'border-white/10', 'shadow-lg', 'overflow-hidden', 'mt-2');
+        videoDescriptionScroll.classList.add('overflow-y-auto', 'overflow-x-hidden', 'overscroll-contain', 'my-[10px]', 'ml-3', 'mr-1', 'pr-3');
+        app.recalculateMetaInfoHeight();
+    }
+
+    function recalculateMetaInfoHeight(app) {
+        const { metaInfoContainer, videoTitle, videoDescription, videoDescriptionArea, videoDescriptionScroll } = app.dom;
+        if (!metaInfoContainer || !videoTitle || !videoDescription || !videoDescriptionArea || !videoDescriptionScroll) return;
+        if (videoDescription.classList.contains('line-clamp-2')) return;
+
+        const limitEl = app.getMetaHeightLimitElement();
+        const limitTop = limitEl ? limitEl.getBoundingClientRect().top : 0;
+        const metaRect = metaInfoContainer.getBoundingClientRect();
+        const titleRect = videoTitle.getBoundingClientRect();
+        const areaRect = videoDescriptionArea.getBoundingClientRect();
+        const titleGap = Math.max(0, areaRect.top - titleRect.bottom);
+        const cardMaxHeight = Math.max(0, Math.floor(metaRect.bottom - limitTop - titleRect.height - titleGap));
+        const scrollMaxHeight = Math.max(0, cardMaxHeight - 22);
+
+        videoDescriptionArea.style.maxHeight = `${cardMaxHeight}px`;
+        videoDescriptionScroll.style.maxHeight = `${scrollMaxHeight}px`;
+    }
+
     window.EmbyXCommon = {
+        fetchPersonInfo,
+        fetchRandomItems,
+        getMetaHeightLimitElement,
+        collapseMetaInfo,
+        expandMetaInfo,
+        recalculateMetaInfoHeight,
+        initGlobalPlaylistIndex,
+        createNewPlaylist,
+        showAddToPlaylist,
+        toggleFavorite,
+        shuffleAroundCurrent,
+        getDeviceName,
+        extractFolderName,
+        getAvatarInitial,
+        describeDeleteFailure,
+        applyQueueKeepingCurrent,
+        removeAllPlaylistsFromItem,
+        toggleItemPlaylist,
         getServerType,
         setServerType,
         updateServerTypeIcon,
@@ -741,6 +1407,7 @@
         canDeleteMedia,
         getItemImageUrl,
         getPersonImageUrl,
+        getFolderImageUrl,
         isApkEnv,
         isStandalonePwa,
         initPwaInstallPrompt

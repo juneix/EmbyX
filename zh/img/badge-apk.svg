@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 58" width="176" height="58" role="img" aria-label="下载 Android 端 EmbyX">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 58" width="176" height="58" role="img" aria-label="短视频 · 电子相框 EmbyX">
   <style>
     .badge-root {
       cursor: pointer;
@@ -63,7 +63,7 @@
       <rect x="4.8" y="18.2" width="20.4" height="9.6" rx="3.6" fill="url(#apkIconGrad)" opacity="0.92"/>
       <path class="apk-wave" d="M11.8 21.5v3.2M15 20.2v5.8M18.2 21.5v3.2" stroke="#101218" stroke-width="1.7" stroke-linecap="round"/>
     </g>
-    <text x="48" y="23.5" fill="rgba(255,255,255,0.65)" font-size="9.5" font-weight="500" letter-spacing="0.2" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif">下载 Android 端</text>
+    <text x="48" y="23.5" fill="rgba(255,255,255,0.65)" font-size="9.5" font-weight="500" letter-spacing="0.2" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif">短视频 · 电子相框</text>
     <text x="48" y="42" fill="#ffffff" font-size="14.5" font-weight="700" letter-spacing="-0.2" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif">EmbyX</text>
     <path class="badge-arrow" d="M156 25l4 4-4 4" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
   </g>

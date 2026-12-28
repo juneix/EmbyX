@@ -12,4 +12,8 @@ strm_test/
 key/
 docs/
 apk-demo/
+scratch/
 AGENTS.md
+docker/gateway/data/
+docker/gateway/plugins/
+docker/gateway/pnpm-lock.yaml

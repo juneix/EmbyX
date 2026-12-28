@@ -385,7 +385,9 @@
                     try {
                         const deviceId = localStorage.getItem('emby_device_id') || window.app?.config?.deviceId || '';
                         const clientType = this.detectClientType();
-                        const appVer = window.app?.config?.appVersion || '';
+                        const appVer = window.app?.config?.appVersion
+                            || (document.getElementById('appVersionBadge')?.textContent || '').replace(/^v/i, '').trim()
+                            || '';
                         const srv = (window.EmbyXCommon && typeof EmbyXCommon.getServerType === 'function' ? EmbyXCommon.getServerType() : '') || '';
                         const srvVer = await this.resolveServerVersion(srv);
                         const lang = (document.documentElement?.lang || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en';
@@ -482,9 +484,19 @@
             const qualitySelect = document.getElementById('configPlayQuality');
             const qualityLock = document.getElementById('playQualityLockIcon');
             const qualityMask = document.getElementById('playQualityLockMask');
+            const editingSlotObj = window.app?.auth?.getSlots?.()[window.app?.auth?.editingSlot];
+            const isOpenList = (editingSlotObj && editingSlotObj.token
+                ? editingSlotObj.type
+                : (window.EmbyXCommon?.getServerType?.() || '')) === 'openlist';
 
             if (qualitySelect) {
-                if (formUnlocked) {
+                if (isOpenList) {
+                    qualitySelect.value = 'direct';
+                    qualitySelect.setAttribute('disabled', 'disabled');
+                    qualitySelect.classList.add('opacity-60', 'cursor-not-allowed');
+                    if (qualityLock) qualityLock.classList.add('hidden');
+                    if (qualityMask) qualityMask.classList.add('hidden');
+                } else if (formUnlocked) {
                     qualitySelect.removeAttribute('disabled');
                     qualitySelect.classList.remove('opacity-60', 'cursor-not-allowed');
                     if (qualityLock) qualityLock.classList.add('hidden');
@@ -497,9 +509,9 @@
                 }
             }
 
-            const dramaCheckbox = document.getElementById('configShortDrama');
-            const dramaLock = document.getElementById('shortDramaLockIcon');
-            const dramaMask = document.getElementById('shortDramaLockMask');
+            const dramaCheckbox = document.getElementById('configShortDrama') || document.getElementById('configAlbumMode');
+            const dramaLock = document.getElementById('shortDramaLockIcon') || document.getElementById('albumModeLockIcon');
+            const dramaMask = document.getElementById('shortDramaLockMask') || document.getElementById('albumModeLockMask');
 
             if (dramaCheckbox) {
                 if (formUnlocked) {
@@ -511,6 +523,32 @@
                     if (dramaLock) dramaLock.classList.remove('hidden');
                     if (dramaMask) dramaMask.classList.remove('hidden');
                 }
+            }
+
+            const frameClockSelect = document.getElementById('configFrameClock');
+            const frameClockLock = document.getElementById('frameClockLockIcon');
+            const frameClockMask = document.getElementById('frameClockLockMask');
+            if (frameClockSelect) {
+                if (formUnlocked) {
+                    frameClockSelect.removeAttribute('disabled');
+                    frameClockSelect.classList.remove('opacity-60', 'cursor-not-allowed');
+                    if (frameClockLock) frameClockLock.classList.add('hidden');
+                    if (frameClockMask) frameClockMask.classList.add('hidden');
+                } else {
+                    frameClockSelect.value = '0';
+                    frameClockSelect.setAttribute('disabled', 'disabled');
+                    frameClockSelect.classList.add('opacity-60', 'cursor-not-allowed');
+                    if (frameClockLock) frameClockLock.classList.remove('hidden');
+                    if (frameClockMask) frameClockMask.classList.remove('hidden');
+                }
+                if (typeof window.app?.syncFrameClock === 'function') {
+                    window.app.syncFrameClock();
+                }
+            }
+
+            const magazineBtn = document.getElementById('magazineBtn');
+            if (magazineBtn) {
+                magazineBtn.classList.toggle('landscape:flex', formUnlocked && !window.app?.config?.includeVideos);
             }
 
             const easterEggBtn = document.getElementById('castModalEasterEggBtn');
@@ -525,6 +563,11 @@
 
             if (window.app?.auth && typeof window.app.auth.syncServerSlotsUI === 'function') {
                 window.app.auth.syncServerSlotsUI();
+            }
+
+            if (window.app && typeof window.app.fetchPersonInfo === 'function' && window.app.state?.videos?.length > 0) {
+                const curVideo = window.app.state.videos[window.app.state.currentIndex];
+                if (curVideo) window.app.fetchPersonInfo(curVideo);
             }
 
             if (window.lucide && window.lucide.createIcons) {
@@ -559,8 +602,11 @@
             const qualityMask = document.getElementById('playQualityLockMask');
             if (qualityMask) qualityMask.addEventListener('click', handleLockedControlClick);
 
-            const dramaMask = document.getElementById('shortDramaLockMask');
-            if (dramaMask) dramaMask.addEventListener('click', handleLockedControlClick);
+            const dramaMaskClick = document.getElementById('shortDramaLockMask') || document.getElementById('albumModeLockMask');
+            if (dramaMaskClick) dramaMaskClick.addEventListener('click', handleLockedControlClick);
+
+            const frameClockMask = document.getElementById('frameClockLockMask');
+            if (frameClockMask) frameClockMask.addEventListener('click', handleLockedControlClick);
 
             const input = document.getElementById('donateCodeInput');
             if (input) {

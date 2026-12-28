@@ -17,7 +17,7 @@ ICON_SRC = f"{LANG}/icon.png"
 
 # ── 0. 从 HTML 徽章提取版本号 ─────────────────────────────────────────────────
 VERSION_SRC = "zh/index.html"
-version_name = "2.0.0"
+version_name = "2.1.0"
 version_code = 20000
 
 if os.path.exists(VERSION_SRC):
@@ -512,6 +512,9 @@ dlna_bridge_code = r"""package __PKG_NAME__;
 
 import android.content.Context;
 import android.net.wifi.WifiManager;
+import android.os.PowerManager;
+import android.util.Base64;
+import android.util.Log;
 import android.util.Xml;
 import android.webkit.WebView;
 
@@ -525,10 +528,15 @@ import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -553,6 +561,10 @@ public class EmbyXDlnaBridge {
     private final WebView webView;
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private WifiManager.MulticastLock multicastLock;
+    private PowerManager.WakeLock castWakeLock;
+    private volatile byte[] frameJpeg;
+    private volatile ServerSocket frameServer;
+    private volatile int framePort = 0;
 
     // udn -> 渲染器描述（发现时缓存 controlURL，缺失时指令阶段补解析）
     private final Map<String, Device> devices = new LinkedHashMap<String, Device>();
@@ -563,8 +575,162 @@ public class EmbyXDlnaBridge {
     }
 
     public void shutdown() {
+        stopFrameServer();
+        releaseCastWakeLock();
         try { pool.shutdownNow(); } catch (Exception ignored) {}
         releaseMulticast();
+    }
+
+    // ── JS 入口：相框合成 JPEG 内存服务（供 DLNA 电视拉取） ─────────────────
+    @android.webkit.JavascriptInterface
+    public String setFrameImage(final String base64Jpeg) {
+        if (base64Jpeg == null || base64Jpeg.length() == 0) return "";
+        try {
+            String clean = base64Jpeg;
+            int comma = clean.indexOf(',');
+            if (comma >= 0) clean = clean.substring(comma + 1);
+            byte[] data = Base64.decode(clean, Base64.DEFAULT);
+            if (data == null || data.length == 0) return "";
+            frameJpeg = data;
+            if (!ensureFrameServer()) return "";
+            String ip = getLanIpv4();
+            if (ip == null || ip.length() == 0) {
+                Log.w("EmbyXFrameCast", "setFrameImage: no LAN IPv4 found");
+                return "";
+            }
+            String url = "http://" + ip + ":" + framePort + "/frame.jpg?t=" + System.currentTimeMillis();
+            Log.i("EmbyXFrameCast", "setFrameImage ok bytes=" + data.length + " url=" + url);
+            return url;
+        } catch (Exception e) {
+            Log.w("EmbyXFrameCast", "setFrameImage err: " + e.getMessage());
+            return "";
+        }
+    }
+
+    @android.webkit.JavascriptInterface
+    public void setFrameWakeLock(final boolean hold) {
+        if (hold) acquireCastWakeLock();
+        else releaseCastWakeLock();
+    }
+
+    private synchronized boolean ensureFrameServer() {
+        if (frameServer != null && !frameServer.isClosed() && framePort > 0) return true;
+        try {
+            final ServerSocket ss = new ServerSocket(0);
+            frameServer = ss;
+            framePort = ss.getLocalPort();
+            pool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    while (!ss.isClosed()) {
+                        try {
+                            final Socket client = ss.accept();
+                            pool.execute(new Runnable() {
+                                @Override
+                                public void run() { handleFrameClient(client); }
+                            });
+                        } catch (Exception e) {
+                            break;
+                        }
+                    }
+                }
+            });
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void handleFrameClient(Socket client) {
+        try {
+            client.setSoTimeout(3000);
+            InputStream in = client.getInputStream();
+            byte[] reqBuf = new byte[1024];
+            int n = in.read(reqBuf);
+            String reqLine = "";
+            if (n > 0) {
+                String reqStr = new String(reqBuf, 0, n, StandardCharsets.UTF_8);
+                int eol = reqStr.indexOf('\r');
+                if (eol < 0) eol = reqStr.indexOf('\n');
+                reqLine = eol > 0 ? reqStr.substring(0, eol) : reqStr;
+            }
+            boolean isHead = reqLine.startsWith("HEAD ");
+            byte[] data = frameJpeg;
+            OutputStream out = client.getOutputStream();
+            if (data == null || data.length == 0) {
+                byte[] resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.UTF_8);
+                out.write(resp);
+                Log.w("EmbyXFrameCast", "frame 404 from=" + client.getInetAddress().getHostAddress() + " req=" + reqLine);
+            } else {
+                String hdr = "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: image/jpeg\r\n" +
+                        "Accept-Ranges: bytes\r\n" +
+                        "Cache-Control: no-store, no-cache\r\n" +
+                        "Content-Length: " + data.length + "\r\n" +
+                        "Connection: close\r\n\r\n";
+                out.write(hdr.getBytes(StandardCharsets.UTF_8));
+                if (!isHead) out.write(data);
+                Log.i("EmbyXFrameCast", "frame 200 from=" + client.getInetAddress().getHostAddress() + " head=" + isHead + " bytes=" + data.length);
+            }
+            out.flush();
+        } catch (Exception e) {
+            Log.w("EmbyXFrameCast", "frame client err: " + e.getMessage());
+        } finally {
+            try { client.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private synchronized void stopFrameServer() {
+        frameJpeg = null;
+        framePort = 0;
+        if (frameServer != null) {
+            try { frameServer.close(); } catch (Exception ignored) {}
+            frameServer = null;
+        }
+    }
+
+    private void acquireCastWakeLock() {
+        try {
+            if (castWakeLock == null) {
+                PowerManager pm = (PowerManager) context.getApplicationContext().getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    castWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EmbyX:FrameCast");
+                    castWakeLock.setReferenceCounted(false);
+                }
+            }
+            if (castWakeLock != null && !castWakeLock.isHeld()) castWakeLock.acquire(4 * 60 * 60 * 1000L);
+        } catch (Exception ignored) {}
+    }
+
+    private void releaseCastWakeLock() {
+        try {
+            if (castWakeLock != null && castWakeLock.isHeld()) castWakeLock.release();
+        } catch (Exception ignored) {}
+    }
+
+    private static String getLanIpv4() {
+        String fallback = "";
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                NetworkInterface iface = ifaces.nextElement();
+                if (!iface.isUp() || iface.isLoopback()) continue;
+                String name = iface.getName() == null ? "" : iface.getName().toLowerCase();
+                // 跳过蜂窝网与 VPN 虚拟网卡，避免 DLNA 电视收到不可达的内网地址
+                if (name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("dummy")) continue;
+                boolean isWifiOrEth = name.startsWith("wlan") || name.startsWith("eth") || name.startsWith("ap");
+                Enumeration<InetAddress> addrs = iface.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress addr = addrs.nextElement();
+                    if (addr instanceof Inet4Address && !addr.isLoopbackAddress() && addr.isSiteLocalAddress()) {
+                        String ip = addr.getHostAddress();
+                        if (isWifiOrEth) return ip;
+                        if (fallback.length() == 0) fallback = ip;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return fallback;
     }
 
     // ── JS 入口：发现 ────────────────────────────────────────────────────────
@@ -797,6 +963,28 @@ public class EmbyXDlnaBridge {
                             "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>" +
                             formatTime(start) + "</Target>");
                 }
+                return "ok";
+            }
+            if ("playImage".equals(action)) {
+                JSONObject meta = new JSONObject(arg == null || arg.length() == 0 ? "{}" : arg);
+                String url = meta.optString("url", "");
+                String title = meta.optString("title", "EmbyX Photo Frame");
+                if (url.length() == 0) return null;
+                String didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
+                        "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
+                        "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
+                        "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
+                        "<dc:title>" + escapeXml(title) + "</dc:title>" +
+                        "<upnp:class>object.item.imageItem.photo</upnp:class>" +
+                        "<res protocolInfo=\"http-get:*:image/jpeg:*\">" + escapeXml(url) + "</res>" +
+                        "</item></DIDL-Lite>";
+                String setUri = soap(d.avControl, "SetAVTransportURI",
+                        "<InstanceID>0</InstanceID><CurrentURI>" + escapeXml(url) + "</CurrentURI>" +
+                        "<CurrentURIMetaData>" + escapeXml(didl) + "</CurrentURIMetaData>");
+                Log.i("EmbyXFrameCast", "playImage SetAVTransportURI=" + (setUri != null ? "ok" : "fail") + " target=" + d.avControl + " url=" + url);
+                if (setUri == null) return null;
+                String playRes = soap(d.avControl, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>");
+                Log.i("EmbyXFrameCast", "playImage Play=" + (playRes != null ? "ok" : "fail"));
                 return "ok";
             }
             if ("pause".equals(action)) {
@@ -1439,7 +1627,7 @@ public class EmbyXUpdaterBridge {
         this.context = context.getApplicationContext();
         this.webView = webView;
         this.lang = (lang != null && !lang.isEmpty()) ? lang : "zh";
-        this.currentVersionName = versionName != null ? versionName : "2.0.0";
+        this.currentVersionName = versionName != null ? versionName : "2.1.0";
         this.currentVersionCode = versionCode;
     }
 
@@ -1893,8 +2081,8 @@ if os.path.exists(strings_path):
     labels = {
         "shortcut_vid_short": "短视频" if LANG == "zh" else "Videos",
         "shortcut_vid_long": "短视频" if LANG == "zh" else "Videos Mode",
-        "shortcut_pic_short": "写真集" if LANG == "zh" else "Gallery",
-        "shortcut_pic_long": "写真集" if LANG == "zh" else "Gallery Mode",
+        "shortcut_pic_short": "电子相框" if LANG == "zh" else "Photo Frame",
+        "shortcut_pic_long": "电子相框" if LANG == "zh" else "Photo Frame",
         "shortcut_clear_cache_short": "清除缓存" if LANG == "zh" else "Clear Cache",
         "shortcut_clear_cache_long": "清除 EmbyX 应用缓存" if LANG == "zh" else "Clear EmbyX Cache"
     }

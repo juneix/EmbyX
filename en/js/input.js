@@ -279,8 +279,8 @@
                         }
                     }
                 }
-                // 4. 菜单键/缩放键 (j / Menu)
-                else if (lowKey === 'j' || keyCode === 18 || keyCode === 93 || keyCode === 118) {
+                // 4. Scale key (J)
+                else if (lowKey === 'j') {
                     e.preventDefault();
                     app.toggleScaleMode();
                     app.showInterfaceTemp();
@@ -324,7 +324,7 @@
                             }
                         }
                     } else if (lowKey === 'm') {
-                        app.dom.muteBtn?.click();
+                        (app.dom.muteBtn || app.dom.magazineBtn)?.click();
                     } else if (lowKey === 't' || lowKey === 'c') {
                         if (!isGridActive) {
                             const castModal = document.getElementById('castModal');
@@ -356,11 +356,11 @@
                         }
                         app.showInterfaceTemp();
                     } else if (lowKey === 'y') {
-                        if (app.state.isFilteredByPerson) {
+                        if (app.state.isFilteredByPerson || app.state.isFilteredByFolder) {
                             app.toggleViewMode();
                         } else {
                             const btn = document.getElementById('personBtn');
-                            if (btn && btn.dataset.personName) btn.click();
+                            if (btn && (btn.dataset.personName || btn.dataset.folderId)) btn.click();
                         }
                     } else if (lowKey === 'h') {
                         const playlistModal = document.getElementById('addToPlaylistModal');
@@ -583,26 +583,51 @@
             });
         }
 
-        showCenterHeartAnimation() {
+        static getActiveModalId(modalIds) {
+            return modalIds.find(id => {
+                const el = document.getElementById(id);
+                if (!el) return false;
+                if (id === 'profilePage') return el.classList.contains('active');
+                return !el.classList.contains('hidden');
+            }) || null;
+        }
+
+        showInterfaceTemp() {
+            const app = this.app;
+            const appEl = document.getElementById('app');
+            if (!app || !appEl) return;
+            if (app.csTimer) clearTimeout(app.csTimer);
+            if (app.state.viewMode === 'grid') return;
+            if (app.isAnyModalOpen()) return;
+            if ((document.fullscreenElement || appEl.classList.contains('ios-pwa-fullscreen')) && !appEl.classList.contains('interface-hidden')) {
+                app.csTimer = setTimeout(() => {
+                    appEl.classList.add('interface-hidden');
+                }, 3000);
+            }
+        }
+
+        static spawnHeart(x, y) {
+            const appEl = document.getElementById('app');
+            if (!appEl) return;
+            const gid = `hg-${Date.now()}-${Math.floor(Math.random() * 1e4)}`;
             const heart = document.createElement('div');
             heart.className = 'heart-anim absolute pointer-events-none z-50';
-            heart.style.cssText = `left:calc(50% - 32px);top:calc(50% - 32px);--rot:${Math.floor(Math.random() * 40) - 20}deg`;
-            heart.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="drop-shadow-xl"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
-            document.getElementById('app').appendChild(heart);
+            heart.style.cssText = `left:${x - 50}px;top:${y - 50}px;--rot:${Math.floor(Math.random() * 40) - 20}deg`;
+            heart.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff2442"/><stop offset="100%" stop-color="#ff5197"/></linearGradient></defs><path fill="url(#${gid})" d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`;
+            appEl.appendChild(heart);
             heart.addEventListener('animationend', () => heart.remove());
+            setTimeout(() => heart.remove(), 950);
+        }
+
+        showCenterHeartAnimation() {
+            InputManager.spawnHeart(window.innerWidth / 2, window.innerHeight / 2);
         }
 
         async handleDoubleTap(x, y) {
             if (!this.app) return;
             const app = this.app;
 
-            // 1. 点赞动画
-            const heart = document.createElement('div');
-            heart.className = 'heart-anim absolute pointer-events-none z-50';
-            heart.style.cssText = `left:${x - 32}px;top:${y - 32}px;--rot:${Math.floor(Math.random() * 40) - 20}deg`;
-            heart.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="drop-shadow-xl"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
-            document.getElementById('app').appendChild(heart);
-            heart.addEventListener('animationend', () => heart.remove());
+            InputManager.spawnHeart(x, y);
 
             // 2. 自动标记收藏
             const currentVideo = app.state.videos[app.state.currentIndex];
@@ -697,8 +722,8 @@
                     }
                 }
 
-                // 3. 检查并重置演员/标签筛选态
-                if (app.state?.currentPerson || app.state?.isFilteredByTag) {
+                // 3. Reset actor/tag/folder filter state
+                if (app.state?.currentPerson || app.state?.isFilteredByTag || app.state?.currentFolderFilter || app.state?.isFilteredByFolder) {
                     if (typeof app.resetFilters === 'function') {
                         app.resetFilters();
                         return true;

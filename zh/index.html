@@ -21,7 +21,7 @@
     <link rel="icon" type="image/png" href="icon.png">
     <link rel="apple-touch-icon" href="icon.png">
 
-    <title>EmbyX · 短视频播放器</title>
+    <title>EmbyX · 短视频</title>
     <!-- 核心第三方依赖库（全本地化同源加载） -->
     <script src="lib/tailwind.min.js" data-cfasync="false"></script>
     <script src="lib/lucide.min.js"></script>
@@ -91,6 +91,22 @@
             }
             .play-pause-btn i {
                 @apply text-2xl text-white;
+            }
+            .speed-pill-btn {
+                @apply absolute left-1/2 bottom-[calc(50%+3.25rem)] min-w-[3.75rem] h-8 px-3 rounded-full flex items-center justify-center z-30 opacity-0 pointer-events-none transition-all duration-200 ease-out bg-black/50 backdrop-blur-xl border border-white/15 text-white text-xs font-semibold tabular-nums shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),0_6px_16px_rgba(0,0,0,0.35)] cursor-pointer select-none;
+                transform: translate(-50%, 6px) scale(0.95);
+            }
+            .speed-pill-btn::before {
+                content: '';
+                position: absolute;
+                inset: -6px -4px;
+            }
+            .play-pause-btn.paused ~ .speed-pill-btn {
+                @apply opacity-100 pointer-events-auto;
+                transform: translate(-50%, 0) scale(1);
+            }
+            .speed-pill-btn:active {
+                transform: translate(-50%, 0) scale(0.92);
             }
 
             /* 连播模式/清屏模式逻辑 */
@@ -175,7 +191,7 @@
             .profile-layer.active {
                 @apply translate-y-0;
             }
-            #videoTitle, #videoDescription {
+            #videoTitle, #videoDescription, #gridAuthorName, #gridAuthorPath, #gridAuthorBioBox p, #gridHitokoto {
                 text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 1px rgba(0, 0, 0, 0.5) !important;
             }
             #videoDescriptionScroll::-webkit-scrollbar {
@@ -233,13 +249,14 @@
         }
 
         @keyframes heart-burst {
-            0% { transform: scale(0) rotate(var(--rot)); opacity: 0; }
-            40% { transform: scale(1.3) rotate(var(--rot)); opacity: 1; }
-            70% { transform: scale(1) rotate(var(--rot)); opacity: 1; }
-            100% { transform: scale(1) rotate(var(--rot)) translateY(-100px); opacity: 0; }
+            0% { transform: translateY(0) scale(0.3) rotate(var(--rot)); opacity: 0; }
+            20% { transform: translateY(0) scale(1.15) rotate(var(--rot)); opacity: 1; }
+            40% { transform: translateY(-10px) scale(0.95) rotate(var(--rot)); opacity: 1; }
+            100% { transform: translateY(-140px) scale(1) rotate(var(--rot)); opacity: 0; }
         }
         .heart-anim {
-            animation: heart-burst 0.6s ease-out forwards;
+            animation: heart-burst 0.85s ease-out forwards;
+            filter: drop-shadow(0 4px 12px rgba(255, 0, 80, 0.42));
             will-change: transform, opacity;
         }
 
@@ -299,8 +316,9 @@
             class="right-toolbar absolute right-4 bottom-32 flex flex-col items-center space-y-6 z-30 transition-opacity duration-300">
             <div class="flex flex-col items-center cursor-pointer active:scale-90 transition-all duration-300 hidden"
                 id="personBtn">
-                <div class="w-12 h-12 rounded-full overflow-hidden border-2 border-white/80 bg-black/40 flex items-center justify-center">
+                <div class="w-12 h-12 rounded-full overflow-hidden border-2 border-white/80 bg-black/25 backdrop-blur-xl flex items-center justify-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_8px_24px_rgba(0,0,0,0.3)]">
                     <img id="personAvatar" src="img/avatar.webp" class="w-full h-full object-cover" onerror="this.src='img/avatar.webp'"/>
+                    <span id="personAvatarText" class="hidden w-full h-full flex items-center justify-center text-white text-lg font-bold select-none"></span>
                 </div>
             </div>
 
@@ -398,7 +416,8 @@
                 </div>
                 <h3 id="donateModalTitle" class="text-lg font-bold text-white mb-1">EmbyX Lab 彩蛋空间</h3>
                 <p id="donateModalDesc" class="text-xs text-gray-300 mb-4 leading-relaxed">
-                    预览体验版：短剧模式、电视投屏、多服务器等探索性功能<br>
+                    短剧/图集文件夹 · 电视投屏 · 多服务器切换<br>
+                    相框主题等预览体验功能<br>
                     <span class="text-amber-300 font-medium">🧋 赞助一杯奶茶 (¥9.9)，成为头号玩家！</span>
                 </p>
                 
@@ -408,7 +427,9 @@
                         <span class="text-[10px] text-gray-400">微信</span>
                     </div>
                     <div class="flex flex-col items-center gap-1.5 flex-1">
-                        <img src="img/alipay.webp" alt="支付宝" class="w-full aspect-square rounded-xl object-cover border border-white/10">
+                        <a href="https://qr.alipay.com/fkx15248wilbz2ddz96og40" target="_blank" rel="noopener noreferrer" class="w-full block active:scale-95 transition-transform">
+                            <img src="img/alipay.webp" alt="支付宝" class="w-full aspect-square rounded-xl object-cover border border-white/10">
+                        </a>
                         <span class="text-[10px] text-gray-400">支付宝</span>
                     </div>
                 </div>
@@ -417,7 +438,7 @@
                 <div class="mb-3">
                     <div class="relative flex items-center">
                         <input type="text" id="donateCodeInput" placeholder="赞助备注 EmbyX，加群领激活码"
-                               class="w-full h-10 bg-black/40 text-white font-mono text-sm tracking-wider rounded-lg pl-3 pr-20 outline-none border border-white/10 focus:border-amber-400 transition-colors uppercase">
+                               class="w-full h-10 bg-black/40 text-white font-mono text-sm tracking-wider rounded-lg pl-3 pr-20 outline-none border border-white/10 focus:border-amber-400 transition-colors uppercase placeholder:normal-case">
                         <button id="submitDonateCodeBtn" onclick="window.DonateManager?.verifySecretCode(document.getElementById('donateCodeInput').value)"
                                 class="absolute right-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-md text-xs font-bold active:scale-95 transition-all shadow">
                             确认
@@ -586,11 +607,11 @@
 
         <div id="profilePage" class="profile-layer text-white">
             <div
-                class="absolute top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 left-0 w-full bg-black/50 backdrop-blur-sm pointer-events-none -z-10">
+                class="absolute top-[calc(3.5rem+var(--safe-top))] bottom-0 left-0 w-full bg-black/50 backdrop-blur-sm pointer-events-none -z-10">
             </div>
 
             <div
-                class="absolute top-0 left-0 w-full h-[calc(3.5rem+env(safe-area-inset-top))] border-b border-gray-700/50 bg-black/50 backdrop-blur-sm z-10 pt-[env(safe-area-inset-top)]">
+                class="absolute top-0 left-0 w-full h-[calc(3.5rem+var(--safe-top))] border-b border-gray-700/50 bg-black/50 backdrop-blur-sm z-10 pt-[var(--safe-top)]">
                 <div class="flex items-center justify-center h-14 px-4 relative max-w-[680px] mx-auto">
                     <button id="closeProfileBtn"
                         class="absolute text-gray-400 left-5 w-10 h-10 flex items-center justify-center active:text-gray-300 focusable-item rounded-full"
@@ -615,7 +636,7 @@
             </div>
 
             <div class="absolute inset-0 overflow-y-auto overflow-x-hidden z-0">
-                <div class="pt-[calc(3.5rem+env(safe-area-inset-top))] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-w-[680px] mx-auto">
+                <div class="pt-[calc(3.5rem+var(--safe-top))] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-w-[680px] mx-auto">
                     <div class="mb-5 mt-5">
                         <!-- PWA 快捷安装提示横幅（仅未安装且非 APK 环境下展示，可关闭） -->
                         <div id="pwaInstallBanner" class="relative z-30 hidden mb-5 p-4 rounded-2xl border border-primary/30 bg-primary/10 backdrop-blur-md transition-all shadow-lg">
@@ -624,7 +645,7 @@
                                     <img src="img/icon.png" alt="EmbyX" class="w-10 h-10 rounded-xl border border-white/10 bg-black/30 p-1 flex-shrink-0 object-contain">
                                     <div class="min-w-0">
                                         <div class="text-sm font-bold text-white truncate">添加 EmbyX 网页应用</div>
-                                        <div class="text-xs text-gray-300 truncate mt-0.5">轻量免安装，手机电脑全平台可用</div>
+                                        <div class="text-xs text-gray-300 truncate mt-0.5">轻量免下载，手机电脑全平台可用</div>
                                     </div>
                                 </div>
                                 <div class="flex items-center space-x-1.5 flex-shrink-0">
@@ -653,7 +674,11 @@
                         </div>
                         <!-- 飞牛网关一键授权登录（仅在检测到飞牛统一网关时动态展示） -->
                         <div id="fnosOAuthBox" class="relative z-30 hidden mb-4 p-5 rounded-2xl border border-primary/30 bg-primary/10 backdrop-blur-md transition-all shadow-lg">
-                            <div class="flex items-center space-x-2 mb-3">
+                            <button type="button" id="closeFnosOAuthBoxBtn" title="临时关闭"
+                                class="absolute top-3 right-3 text-gray-400 hover:text-white w-7 h-7 flex items-center justify-center rounded-lg transition-colors focusable-item">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                            <div class="flex items-center space-x-2 mb-3 pr-7">
                                 <span class="w-2 h-2 rounded-full bg-primary animate-pulse flex-shrink-0"></span>
                                 <span id="fnosOAuthTitle" class="text-sm font-bold text-white truncate">已发现飞牛影视</span>
                                 <button type="button" id="fnosHelpBtn" title="飞牛用户须知"
@@ -766,7 +791,7 @@
                                     <i id="playQualityLockIcon" data-lucide="flask-conical" class="w-3.5 h-3.5 text-primary ml-1.5 hidden"></i>
                                 </label>
                                 <select id="configPlayQuality"
-                                    class="focusable-item bg-black/50 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none border border-white/10 focus:border-primary transition-colors cursor-pointer">
+                                    class="focusable-item w-[136px] shrink-0 bg-black/50 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none border border-white/10 focus:border-primary transition-colors cursor-pointer">
                                     <option value="direct">直接播放</option>
                                     <option value="auto">自动转码</option>
                                     <option value="1080p">1080P - 8Mbps</option>
@@ -775,19 +800,20 @@
                                 <div id="playQualityLockMask" class="absolute inset-0 z-10 cursor-pointer hidden"></div>
                             </div>
                             <div id="rowAutoplay" tabindex="0"
-                                class="focusable-item flex items-center justify-between py-2.5 px-3 bg-black/25 rounded-lg border border-white/5 hover:border-white/10 hover:bg-black/40 transition-all cursor-pointer group"
-                                onclick="document.getElementById('configAutoplay').click();">
-                                <label for="configAutoplay" class="text-gray-300 text-sm cursor-pointer flex-1">自动连播
-                                </label>
-                                <input type="checkbox" id="configAutoplay"
-                                    class="rounded text-primary bg-gray-700 border-none w-4 h-4 pointer-events-none"
-                                    checked>
+                                class="focusable-item flex items-center justify-between py-2.5 px-3 bg-black/25 rounded-lg border border-white/5 hover:border-white/10 hover:bg-black/40 transition-all cursor-pointer group">
+                                <label for="configEndBehavior" class="text-gray-300 text-sm cursor-pointer flex-1">播放模式</label>
+                                <select id="configEndBehavior"
+                                    class="focusable-item w-[136px] shrink-0 bg-black/50 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none border border-white/10 focus:border-primary transition-colors cursor-pointer">
+                                    <option value="continuous">自动连播</option>
+                                    <option value="30">30 分钟后停止</option>
+                                    <option value="60">60 分钟后停止</option>
+                                </select>
                             </div>
                             <div id="rowShortDrama" tabindex="0"
                                 class="relative focusable-item flex items-center justify-between py-2.5 px-3 bg-black/25 rounded-lg border border-white/5 hover:border-white/10 hover:bg-black/40 transition-all cursor-pointer group"
                                 onclick="document.getElementById('configShortDrama').click();">
                                 <label for="configShortDrama" class="text-gray-300 text-sm cursor-pointer flex-1 flex items-center">
-                                    <span>短剧模式</span>
+                                    <span>短剧文件夹</span>
                                     <i id="shortDramaLockIcon" data-lucide="flask-conical" class="w-3.5 h-3.5 text-primary ml-1.5 hidden"></i>
                                 </label>
                                 <input type="checkbox" id="configShortDrama"
@@ -816,9 +842,15 @@
                     </div>
 
                     <div>
-                        <h2 class="text-primary font-bold text-sm mb-5 flex items-center">
-                            <i data-lucide="badge-info" class="w-4 h-4 mr-2"></i>关于项目
-                        </h2>
+                        <div class="flex items-center justify-between mb-5 gap-3">
+                            <h2 class="text-primary font-bold text-sm flex items-center">
+                                <i data-lucide="badge-info" class="w-4 h-4 mr-2"></i>关于项目
+                            </h2>
+                            <div class="inline-flex items-center p-0.5 rounded-full bg-black/35 border border-white/10 backdrop-blur-md shadow-[inset_0_1px_1px_rgba(255,255,255,0.12)] text-xs flex-shrink-0">
+                                <span class="px-3 h-7 rounded-full bg-primary/25 border border-primary/45 text-white font-semibold shadow-sm flex items-center justify-center">短视频</span>
+                                <a href="./pic.html" class="px-3 h-7 rounded-full border border-transparent text-gray-400 hover:text-white font-semibold transition-colors flex items-center justify-center focusable-item">电子相框</a>
+                            </div>
+                        </div>
                         <div
                             class="bg-gray-800/40 p-5 rounded-2xl border border-white/10 shadow-xl backdrop-blur-md space-y-5 text-sm text-gray-300 leading-relaxed">
                             <div style="display: flex; align-items: center; gap: 12px;">
@@ -831,7 +863,7 @@
                                     <div style="display: flex; align-items: center; gap: 8px;">
                                         <h3 class="text-white font-bold text-2xl tracking-tight">EmbyX</h3>
                                         <span id="appVersionBadge"
-                                            class="px-2 py-0.5 bg-primary/20 text-primary text-xs font-bold rounded-full border border-primary/30">v2.0.0</span>
+                                            class="px-2 py-0.5 bg-primary/20 text-primary text-xs font-bold rounded-full border border-primary/30">v2.1.0</span>
                                         <span id="playerOneBadge" onclick="window.DonateManager?.showDonateModal()" title="点击查看头号玩家通行证"
                                             class="hidden px-2.5 py-0.5 bg-amber-500/20 text-amber-300 text-xs font-bold rounded-full border border-amber-500/40 items-center gap-1 shadow-sm cursor-pointer active:scale-95 transition-transform">
                                             <span>💎</span><span>头号玩家</span>
@@ -843,8 +875,7 @@
 
                             <div>
                                 <p class="text-gray-300">👋 Hi～我叫<a href="https://juneix.github.io" target="_blank"
-                                        class="text-primary hover:underline">@谢週五</a>，<b>EmbyX</b> 是一款专为 Emby、Jellyfin、飞牛影视🔥、OpenList 打造的
-                                    Web 原生应用，完美复刻抖音·短视频沉浸式交互，让你的私人媒体库焕发全新的刷片体验。🎉</p>
+                                        class="text-primary hover:underline">@谢週五</a>，<b>EmbyX</b> 是一款专为 Emby / Jellyfin / 飞牛影视🔥/ OpenList 打造的 Web 原生应用，完美复刻抖音·短视频沉浸式交互，还能让旧平板变身动态照片、视频「数码相框」，让你的私人媒体库焕发全新的刷片体验，重现珍贵的回忆。🎉</p>
                             </div>
 
                             <div
@@ -1001,7 +1032,7 @@
                                         <img src="img/wechat.webp" alt="微信" class="w-full max-w-[160px] aspect-square rounded-xl object-cover border border-white/10">
                                         <span class="text-[10px] text-gray-400/60">微信</span>
                                     </a>
-                                    <a href="alipays://platformapi/startapp?saId=10000007&clientVersion=3.7.0.0718&qrcode=https%3A%2F%2Fqr.alipay.com%2Ffkx15248wilbz2ddz96og40" class="flex flex-col items-center gap-2 flex-1 min-w-0">
+                                    <a href="https://qr.alipay.com/fkx15248wilbz2ddz96og40" target="_blank" rel="noopener noreferrer" class="flex flex-col items-center gap-2 flex-1 min-w-0 active:scale-95 transition-transform">
                                         <img src="img/alipay.webp" alt="支付宝" class="w-full max-w-[160px] aspect-square rounded-xl object-cover border border-white/10">
                                         <span class="text-[10px] text-gray-400/60">支付宝</span>
                                     </a>
@@ -1110,6 +1141,10 @@
                     _hitokotoCache: null,
                     currentPerson: null,
                     isFilteredByPerson: false,
+                    currentFolderFilter: null,
+                    isFilteredByFolder: false,
+                    authorProfile: null,
+                    preFilterState: null,
                     personVideos: [],
                     personTotalCount: 0,
                     searchTerm: '',
@@ -1120,7 +1155,7 @@
                     isFilteredByTag: false
                 };
 
-                this.config = { server: '', user: '', token: '', userId: '', playQuality: 'direct', useStatic: true, autoplay: true, shortDrama: false, deleteMode: false, fnOS: false };
+                this.config = { server: '', user: '', token: '', userId: '', playQuality: 'direct', useStatic: true, sleepTimer: 0, shortDrama: false, deleteMode: false, fnOS: false };
 
                 this.csTimer = null;
 
@@ -1134,11 +1169,23 @@
                 this.player = new VideoPlayer({
                     app: this,
                     onEnded: () => {
-                        if (this.state.viewMode === 'stream' && this.config.autoplay) {
+                        const curVideo = this.state.videos[this.state.currentIndex];
+                        if (curVideo && curVideo.Id && String(curVideo.Id) !== this._lastRecordedHistoryId) {
+                            this._lastRecordedHistoryId = String(curVideo.Id);
+                            this.recordWatchHistory(curVideo);
+                        }
+                        if (this.state.viewMode === 'stream' && this.state.playMode !== 'loop') {
                             this.nextVideo();
                         }
                     },
                     onTimeUpdate: (currentTime, duration, pct) => {
+                        if (currentTime >= 10) {
+                            const curVideo = this.state.videos[this.state.currentIndex];
+                            if (curVideo && curVideo.Id && String(curVideo.Id) !== this._lastRecordedHistoryId) {
+                                this._lastRecordedHistoryId = String(curVideo.Id);
+                                this.recordWatchHistory(curVideo);
+                            }
+                        }
                         if (this.state.isDragging) return;
                         if (this.dom.progressLine) this.dom.progressLine.style.width = `${pct}%`;
                         if (this.dom.currentTime) this.dom.currentTime.textContent = this.formatTime(currentTime);
@@ -1151,39 +1198,12 @@
             }
 
             getDeviceName() {
-                const ua = navigator.userAgent;
-                if (/android/i.test(ua)) {
-                    const match = ua.match(/\(([^)]+)\)/);
-                    if (match && match[1]) {
-                        const parts = match[1].split(';');
-                        for (let p of parts) {
-                            p = p.trim();
-                            if (/^linux/i.test(p) || /^u$/i.test(p) || /^android/i.test(p) || /^[a-z]{2}-[a-z]{2}$/i.test(p) || /wv/.test(p)) continue;
-                            const model = p.split('Build/')[0].trim();
-                            if (model) return `Android (${model})`;
-                        }
-                    }
-                    return "Android";
-                } else if (/ipad|macintosh/i.test(ua) && navigator.maxTouchPoints > 1) {
-                    return "iPad";
-                } else if (/iphone/i.test(ua)) {
-                    return "iPhone";
-                } else if (/macintosh/i.test(ua)) {
-                    return "macOS";
-                } else if (/windows/i.test(ua)) {
-                    return "Windows";
-                }
-                return "Web Browser";
+                return EmbyXCommon.getDeviceName();
             }
 
             // 检查当前是否有任何弹窗/面板处于打开状态并返回最上层弹窗 ID
             getActiveModalId() {
-                return MODAL_IDS.find(id => {
-                    const el = document.getElementById(id);
-                    if (!el) return false;
-                    if (id === 'profilePage') return el.classList.contains('active');
-                    return !el.classList.contains('hidden');
-                }) || null;
+                return InputManager.getActiveModalId(MODAL_IDS);
             }
 
             // 检查当前是否有任何弹窗/面板处于打开状态
@@ -1240,9 +1260,7 @@
 
                 // 初始化播放模式按钮图标
                 const playBtn = this.dom.playModeBtn;
-                // 若为随机模式，显示 shuffle；否则根据是否自动连播显示 repeat 或 repeat-1
-                const isSeq = this.state.playMode === 'sequence';
-                const playIcon = isSeq ? (this.config.autoplay ? 'repeat' : 'repeat-1') : 'shuffle';
+                const playIcon = this.state.playMode === 'random' ? 'shuffle' : (this.state.playMode === 'loop' ? 'repeat-1' : 'repeat');
                 playBtn.innerHTML = `<i data-lucide="${playIcon}" class="stroke-current w-5 h-5"></i>`;
 
                 lucide.createIcons();
@@ -1257,6 +1275,7 @@
                     if (this.drama.isDramaMode()) {
                         const restored = await this.drama.restorePlayback();
                         if (!restored) {
+                            this.drama.restoreFolderStack();
                             this._isFirstLoad = false;
                             await this.fetchVideos(this.state.currentLibraryId);
                         }
@@ -1266,7 +1285,7 @@
                             this.setViewMode('stream');
                             this.input.pushLayer('stream');
                         }
-                        const playIcon = this.state.playMode === 'random' ? 'shuffle' : (this.config.autoplay ? 'repeat' : 'repeat-1');
+                        const playIcon = this.state.playMode === 'random' ? 'shuffle' : (this.state.playMode === 'loop' ? 'repeat-1' : 'repeat');
                         this.dom.playModeBtn.innerHTML = `<i data-lucide="${playIcon}" class="stroke-current w-5 h-5"></i>`;
                         lucide.createIcons();
                         await this.fetchVideos(this.state.currentLibraryId, null, false, this.state.playMode === 'random');
@@ -1297,7 +1316,7 @@
                     'mediaInfoModal', 'mediaInfoContent', 'closeMediaInfoBtn',
                     'deleteConfirmModal', 'confirmDeleteBtn', 'cancelDeleteBtn', 'deleteFileName',
                     'syncConfirmModal', 'confirmSyncBtn', 'cancelSyncBtn', 'syncFileName',
-                    'configServer', 'configUser', 'configPwd', 'configPlayQuality', 'configAutoplay', 'configShortDrama', 'configDeleteMode'
+                    'configServer', 'configUser', 'configPwd', 'configPlayQuality', 'configEndBehavior', 'configShortDrama', 'configDeleteMode'
                 ];
                 ids.forEach(id => this.dom[id] = document.getElementById(id));
                 this.dom.rightToolbar = document.querySelector('.right-toolbar');
@@ -1329,7 +1348,7 @@
                 const accessChanged = previousAccess !== DonateManager.hasEggAccess();
                 this.state.playMode = (dramaMode || this.config.shortDrama) ? 'sequence' : (localStorage.getItem('emby_play_mode') || 'sequence');
                 const modeChanged = previous.shortDrama !== this.config.shortDrama || previousDramaMode !== dramaMode;
-                const playIcon = this.state.playMode === 'random' ? 'shuffle' : (this.config.autoplay ? 'repeat' : 'repeat-1');
+                const playIcon = this.state.playMode === 'random' ? 'shuffle' : (this.state.playMode === 'loop' ? 'repeat-1' : 'repeat');
                 this.dom.playModeBtn.innerHTML = `<i data-lucide="${playIcon}" class="stroke-current w-5 h-5"></i>`;
                 lucide.createIcons();
                 this.toggleModal('profilePage', false);
@@ -1343,6 +1362,9 @@
                     this.state.searchTerm = '';
                     this.state.isFilteredByPerson = false;
                     this.state.isFilteredByTag = false;
+                    this.state.currentFolderFilter = null;
+                    this.state.isFilteredByFolder = false;
+                    this.state.preFilterState = null;
                     this.state.currentIndex = 0;
                     this._isFirstLoad = false;
                     if (dramaMode) this.state.viewMode = 'grid';
@@ -1363,6 +1385,11 @@
             // ═══ 数据管理 ═══
 
             async loadFavorites() {
+                if (EmbyXCommon.getServerType() === 'openlist' && window.OpenListManager?.loadFavorites) {
+                    this.state.favorites = await window.OpenListManager.loadFavorites();
+                    this.updateUI();
+                    return;
+                }
                 try {
                     const favs = await EmbyXCommon.fetchFavorites(this.config);
                     if (favs) {
@@ -1377,37 +1404,7 @@
             }
 
             async initGlobalPlaylistIndex() {
-                const { server, token, userId } = this.config;
-                if (!server || !token || !userId) return;
-                try {
-                    const res = await fetch(`${server}/emby/Users/${userId}/Items?Recursive=true&IncludeItemTypes=Playlist&api_key=${token}`, {
-                        headers: this.getAuthHeaders(token)
-                    });
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    const playlists = data.Items || [];
-                    
-                    const map = {};
-                    await Promise.all(playlists.map(async pl => {
-                        try {
-                            const cRes = await fetch(`${server}/emby/Playlists/${pl.Id}/Items?UserId=${userId}&api_key=${token}&Limit=10000&Fields=Id`, {
-                                headers: this.getAuthHeaders(token)
-                            });
-                            if (cRes.ok) {
-                                const cData = await cRes.json();
-                                if (cData.Items) {
-                                    cData.Items.forEach(item => {
-                                        const itemIdStr = String(item.Id);
-                                        if (!map[itemIdStr]) map[itemIdStr] = new Set();
-                                        map[itemIdStr].add(String(pl.Id));
-                                    });
-                                }
-                            }
-                        } catch(e) {}
-                    }));
-                    this.state.itemPlaylistsMap = map;
-                    this.updateUI();
-                } catch(e) {}
+                return EmbyXCommon.initGlobalPlaylistIndex(this);
             }
 
             // ═══ 核心播放逻辑 ═══
@@ -1440,15 +1437,51 @@
                     const isOpenList = EmbyXCommon.getServerType() === 'openlist';
                     // 服务端随机不使用顺序偏移；OpenList 仍是顺序分页 + 本地洗牌
                     if (isRandom && !isOpenList) fetchStartIndex = 0;
-                    if (isOpenList && window.OpenListManager) {
+                    if (libraryId === 'history' && !searchTerm && !this.state.currentTag && !this.state.currentPerson) {
+                        const historyEntries = this.getWatchHistory();
+                        if (isOpenList) {
+                            const hItems = historyEntries
+                                .filter(e => e && e.openlist && e.item)
+                                .map(e => ({ ...e.item, _rawUrl: null }));
+                            data = { Items: hItems, TotalRecordCount: hItems.length };
+                        } else {
+                            const hIds = historyEntries.map(e => e && e.id).filter(Boolean);
+                            if (hIds.length === 0) {
+                                data = { Items: [], TotalRecordCount: 0 };
+                            } else {
+                                const hUrl = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=true&IncludeItemTypes=Movie,Episode,Video,MusicVideo&Limit=${PAGE_SIZE}&Fields=Overview,Path,RunTimeTicks,MediaSources,Tags,TagItems,SeriesName,ParentIndexNumber,IndexNumber,ParentId&Ids=${encodeURIComponent(hIds.join(','))}`;
+                                const hRes = await fetch(hUrl, { headers: this.getAuthHeaders(this.config.token) });
+                                if (!hRes.ok) throw new Error(`服务器错误: ${hRes.status}`);
+                                const hJson = await hRes.json();
+                                const orderMap = new Map(hIds.map((id, idx) => [String(id), idx]));
+                                const sorted = (hJson.Items || []).sort((a, b) => {
+                                    const ia = orderMap.has(String(a.Id)) ? orderMap.get(String(a.Id)) : 9999;
+                                    const ib = orderMap.has(String(b.Id)) ? orderMap.get(String(b.Id)) : 9999;
+                                    return ia - ib;
+                                });
+                                data = { Items: sorted, TotalRecordCount: sorted.length };
+                            }
+                        }
+                        if (isRandom && data.Items && data.Items.length > 1) {
+                            for (let i = data.Items.length - 1; i > 0; i--) {
+                                const j = Math.floor(Math.random() * (i + 1));
+                                [data.Items[i], data.Items[j]] = [data.Items[j], data.Items[i]];
+                            }
+                        }
+                    } else if (isOpenList && window.OpenListManager) {
                         const targetOpenlistPath = (this.drama && this.drama.currentFolderId) ? this.drama.currentFolderId : ((libraryId && libraryId !== 'favorites') ? libraryId : (localStorage.getItem('openlist_base_path') || '/'));
-                        const isFolderMode = !!(isFolderView && this.state.viewMode === 'grid');
-                        data = await window.OpenListManager.fetchItems({
+                        data = await window.OpenListManager.fetchVideos({
                             path: targetOpenlistPath,
+                            ids,
                             startIndex: fetchStartIndex,
                             limit: PAGE_SIZE,
-                            isFolderMode: isFolderMode,
-                            searchTerm
+                            isFolderMode: !!(isFolderView && this.state.viewMode === 'grid'),
+                            isRandom,
+                            searchTerm,
+                            isPlayerOne: !!(window.DonateManager && window.DonateManager.isPlayerOne()),
+                            isAppend,
+                            isLoadMore,
+                            inSubfolder: !!(this.drama && this.drama.currentFolderId)
                         });
                     } else {
                         let url;
@@ -1468,7 +1501,7 @@
                             }
                             url = this.drama.getFetchUrl(this.config, libraryId, fetchStartIndex, PAGE_SIZE);
                         } else {
-                            url = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=true&IncludeItemTypes=Movie,Episode,Video,MusicVideo&Limit=${PAGE_SIZE}&StartIndex=${fetchStartIndex}&Fields=Overview,Path,RunTimeTicks,MediaSources,Tags,TagItems,SeriesName,ParentIndexNumber,IndexNumber`;
+                            url = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=true&IncludeItemTypes=Movie,Episode,Video,MusicVideo&Limit=${PAGE_SIZE}&StartIndex=${fetchStartIndex}&Fields=Overview,Path,RunTimeTicks,MediaSources,Tags,TagItems,SeriesName,ParentIndexNumber,IndexNumber,ParentId`;
 
                             if (searchTerm) {
                                 const sortStr = isDramaMode ? 'SortBy=SeriesName,ParentIndexNumber,IndexNumber&SortOrder=Ascending' : 'SortBy=DateCreated&SortOrder=Descending';
@@ -1478,6 +1511,7 @@
                                 url += `&Tags=${encodeURIComponent(this.state.currentTag)}&${sortStr}`;
                             } else if (this.state.currentPerson) {
                                 url += `&Person=${encodeURIComponent(this.state.currentPerson)}`;
+                                if (libraryId && libraryId !== 'favorites' && libraryId !== 'history') url += `&ParentId=${encodeURIComponent(libraryId)}`;
                             } else if (ids) {
                                 url += `&Ids=${ids}`;
                             } else if (libraryId === 'favorites') {
@@ -1505,7 +1539,7 @@
                     }
                     let items = data.Items || [];
                     // 严格过滤图片文件（图片由专门的 pic.html 负责展示，主视频页绝不混入图片）
-                    items = items.filter(item => item && item.Type !== 'Photo' && item.MediaType !== 'Photo' && item.Type !== 'PhotoAlbum');
+                    items = items.filter(item => item && item.Type !== 'Photo' && item.MediaType !== 'Photo');
                     if (isFolderView) {
                         items = this.drama.processFetchedItems(items);
                     }
@@ -1620,8 +1654,9 @@
                 this.updateUI();
             }
 
-            async loadVideo(index) {
+            async loadVideo(index, overrideResumeTime = 0) {
                 if (this.state.viewMode !== 'stream') return;
+                this._lastRecordedHistoryId = null;
 
                 if (this.state.playSessionId) {
                     this.player?.terminateActiveEncoding(this.state.playSessionId);
@@ -1660,7 +1695,13 @@
 
                 if (!videoEl || !videoData) return;
 
-                const resumeTime = this.drama.isDramaMode() ? this.drama.getResumePosition(videoData.Id) : 0;
+                const resumeTime = overrideResumeTime > 0
+                    ? overrideResumeTime
+                    : (this.drama.isDramaMode() ? this.drama.getResumePosition(videoData.Id) : 0);
+                if (videoData._isOpenList && !videoData._rawUrl && window.OpenListManager?.getPlayUrl) {
+                    await window.OpenListManager.getPlayUrl(videoData);
+                    if (this.state.currentIndex !== index) return;
+                }
                 const src = this.getVideoSrc(videoData.Id, videoData, true);
                 this.setVideoSource(videoEl, src, index, videoData, { autoplay: true, resumeTime });
 
@@ -1681,45 +1722,59 @@
                 this.fetchPersonInfo(videoData);
             }
 
-            async fetchPersonInfo(videoData) {
+            _extractFolderName(path) {
+                return EmbyXCommon.extractFolderName(path);
+            }
+
+            _getAvatarInitial(name) {
+                return EmbyXCommon.getAvatarInitial(name);
+            }
+
+            _showAuthorAvatar({ type, name, imageUrl, folderId = '', isOpenList = false, fallbackInitial = '' }) {
                 const btn = document.getElementById('personBtn');
                 const img = document.getElementById('personAvatar');
+                const textEl = document.getElementById('personAvatarText');
                 if (!btn || !img) return;
 
-                btn.classList.add('hidden');
-                this.recalculateMetaInfoHeight();
-                if (!videoData || !videoData.Id || videoData._isOpenList || EmbyXCommon.getServerType() === 'openlist') return;
+                btn.dataset.authorType = type;
+                btn.dataset.personName = type === 'person' ? name : '';
+                btn.dataset.folderId = type === 'folder' ? String(folderId) : '';
+                btn.dataset.folderName = type === 'folder' ? name : '';
+                btn.dataset.isOpenList = isOpenList ? '1' : '0';
+                btn.title = name || '';
 
-                const currentId = String(videoData.Id);
-                btn.dataset.videoId = currentId;
-
-                try {
-                    const { server, token, userId } = this.config;
-                    if (!server || !token || !userId) return;
-
-                    const res = await fetch(`${server}/emby/Users/${userId}/Items/${currentId}?api_key=${token}&Fields=People,Tags,TagItems`, {
-                        headers: this.getAuthHeaders(token)
-                    });
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (btn.dataset.videoId !== currentId) return;
-
-                        let hasNewTags = false;
-                        if (data.Tags && data.Tags.length > 0) { videoData.Tags = data.Tags; hasNewTags = true; }
-                        if (data.TagItems && data.TagItems.length > 0) { videoData.TagItems = data.TagItems; hasNewTags = true; }
-                        if (hasNewTags) this.updateUI();
-
-                        const person = data.People && data.People.length > 0 ? data.People[0] : null;
-                        if (person) {
-                            btn.dataset.personName = person.Name;
-                            img.src = EmbyXCommon.getPersonImageUrl(server, person.Name);
-                            btn.classList.remove('hidden');
-                            this.recalculateMetaInfoHeight();
-                        }
+                const showTextBadge = () => {
+                    img.classList.add('hidden');
+                    if (textEl) {
+                        textEl.textContent = fallbackInitial || this._getAvatarInitial(name);
+                        textEl.classList.remove('hidden');
                     }
-                } catch (e) {
-                    console.error('加载人物元数据失败:', e);
+                };
+
+                if (!imageUrl) {
+                    showTextBadge();
+                } else {
+                    if (textEl) textEl.classList.add('hidden');
+                    img.classList.remove('hidden');
+                    img.onerror = () => {
+                        img.onerror = null;
+                        if (type === 'folder') {
+                            if (!this._missingFolderThumbs) this._missingFolderThumbs = new Set();
+                            if (folderId) this._missingFolderThumbs.add(String(folderId));
+                            showTextBadge();
+                        } else {
+                            img.src = 'img/avatar.webp';
+                        }
+                    };
+                    img.src = imageUrl;
                 }
+
+                btn.classList.remove('hidden');
+                this.recalculateMetaInfoHeight();
+            }
+
+            async fetchPersonInfo(videoData) {
+                return EmbyXCommon.fetchPersonInfo(this, videoData);
             }
 
             isCurrentPlayback(videoEl, videoId, requestedSrc, playAttempt = null) {
@@ -1864,12 +1919,97 @@
                 return this.player.getVideoSrc(id, mediaItem, isPrimaryPlayback);
             }
 
-            getImageSrc(video) {
-                // OpenList 没有 Emby 的图片路由：视频封面只来自同名/目录图片，缺失即占位图
+            getImageSrc(video, fallback = 'img/poster.webp') {
+                // OpenList 没有 Emby 的图片路由：视频封面只来自同名/目录图片，缺失按 fallback 回退
                 if (video && video._isOpenList) {
-                    return video.thumb || 'img/poster.webp';
+                    return video.thumb || fallback;
                 }
-                return EmbyXCommon.getItemImageUrl(this.config.server, video, this.config.token, 'img/poster.webp');
+                return EmbyXCommon.getItemImageUrl(this.config.server, video, this.config.token, fallback);
+            }
+
+            _getWatchHistoryKey() {
+                const srv = (this.config.server || '').replace(/\/+$/, '');
+                const uid = this.config.userId || this.config.user || 'guest';
+                return `embyx_history_${srv}_${uid}`;
+            }
+
+            getWatchHistory() {
+                try {
+                    const raw = localStorage.getItem(this._getWatchHistoryKey());
+                    const arr = raw ? JSON.parse(raw) : [];
+                    return Array.isArray(arr) ? arr : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            recordWatchHistory(video) {
+                if (!video || !video.Id || video.IsFolder || video.Type === 'Folder') return;
+                const id = String(video.Id);
+                const list = this.getWatchHistory().filter(e => e && String(e.id) !== id);
+                if (video._isOpenList) {
+                    list.unshift({
+                        id,
+                        openlist: true,
+                        item: {
+                            Id: video.Id,
+                            Name: video.Name,
+                            FileName: video.FileName,
+                            Type: video.Type || 'Movie',
+                            MediaType: video.MediaType || 'Video',
+                            IsFolder: false,
+                            Path: video.Path,
+                            size: video.size || 0,
+                            thumb: video.thumb || '',
+                            ImageTags: video.ImageTags || null,
+                            _isOpenList: true,
+                            _signedUrl: video._signedUrl || '',
+                            _origin: video._origin || '',
+                            _nfoPath: video._nfoPath || '',
+                            _folderPath: video._folderPath || '',
+                            _folderName: video._folderName || '',
+                            _folderThumb: video._folderThumb || ''
+                        }
+                    });
+                } else {
+                    list.unshift({ id });
+                }
+                const maxHist = video._isOpenList ? 150 : 100;
+                if (list.length > maxHist) list.length = maxHist;
+                try {
+                    localStorage.setItem(this._getWatchHistoryKey(), JSON.stringify(list));
+                } catch (e) {}
+                if (video._isOpenList && window.OpenListManager?.scheduleSaveHistory) {
+                    window.OpenListManager.scheduleSaveHistory(list);
+                }
+            }
+
+            removeWatchHistoryItem(itemId) {
+                if (!itemId) return;
+                const id = String(itemId);
+                const list = this.getWatchHistory().filter(e => e && String(e.id) !== id);
+                try {
+                    localStorage.setItem(this._getWatchHistoryKey(), JSON.stringify(list));
+                } catch (e) {}
+                if (EmbyXCommon.getServerType() === 'openlist' && window.OpenListManager?.scheduleSaveHistory) {
+                    window.OpenListManager.scheduleSaveHistory(list);
+                }
+            }
+
+            clearWatchHistory() {
+                try {
+                    localStorage.removeItem(this._getWatchHistoryKey());
+                } catch (e) {}
+                if (EmbyXCommon.getServerType() === 'openlist' && window.OpenListManager?.scheduleSaveHistory) {
+                    window.OpenListManager.scheduleSaveHistory([]);
+                }
+                this.showToast('已清空观看记录');
+                if (this.state.currentLibraryId === 'history') {
+                    this.state.videos = [];
+                    this.state.totalCount = 0;
+                    this.state.currentIndex = 0;
+                    if (this.state.viewMode === 'grid') this.renderGridView();
+                }
             }
 
             // ═══ UI 组件 ═══
@@ -1890,6 +2030,9 @@
                     this.stopCurrentPlayback();
                     this.state.currentPerson = null;
                     this.state.isFilteredByPerson = false;
+                    this.state.currentFolderFilter = null;
+                    this.state.isFilteredByFolder = false;
+                    this.state.preFilterState = null;
                     this.state.currentLibraryId = 'favorites';
                     this.state.currentLibraryType = 'favorites';
                     localStorage.setItem('emby_lib_id', 'favorites'); if (this.drama) this.drama.reset();
@@ -1905,6 +2048,49 @@
                     this.toggleModal('libraryModal', false);
                 };
                 list.appendChild(favDiv);
+
+                const histDiv = document.createElement('div');
+                const isHistSelected = this.state.currentLibraryId === 'history';
+                histDiv.setAttribute('tabindex', '0');
+                histDiv.className = `focusable-item col-span-1 p-2.5 rounded-xl cursor-pointer text-sm flex items-center gap-2 ${isHistSelected ? 'bg-primary/20 text-primary font-bold border border-primary/40' : 'bg-white/10 text-gray-200 hover:bg-white/15 border border-white/5'}`;
+                histDiv.innerHTML = `<i data-lucide="${isHistSelected ? 'check-circle' : 'history'}" class="w-4 h-4 flex-shrink-0"></i><span class="flex-1 truncate">观看记录</span>`;
+                histDiv.onclick = async () => {
+                    if (EmbyXCommon.getServerType() === 'openlist' && window.OpenListManager?.fetchCanWrite) {
+                        const canWrite = await window.OpenListManager.fetchCanWrite();
+                        if (!canWrite) {
+                            this.showToast('账号无写入权限');
+                            return;
+                        }
+                        if (this.getWatchHistory().length === 0 && window.OpenListManager.loadHistory) {
+                            const remote = await window.OpenListManager.loadHistory();
+                            if (remote.length > 0) {
+                                const merged = remote.map(r => ({ id: r.path, openlist: true, ts: r.ts, item: { Id: r.path, Path: r.path, Name: (r.path.split('/').pop() || r.path).replace(/\.[^.]+$/, ''), Type: 'Movie', MediaType: 'Video', _isOpenList: true } }));
+                                try { localStorage.setItem(this._getWatchHistoryKey(), JSON.stringify(merged)); } catch (e) {}
+                            }
+                        }
+                    }
+                    const historyList = this.getWatchHistory();
+                    if (historyList.length === 0) {
+                        this.showToast('暂无观看记录');
+                        return;
+                    }
+                    this.stopCurrentPlayback();
+                    this.state.currentPerson = null;
+                    this.state.isFilteredByPerson = false;
+                    this.state.currentFolderFilter = null;
+                    this.state.isFilteredByFolder = false;
+                    this.state.preFilterState = null;
+                    this.state.currentLibraryId = 'history';
+                    this.state.currentLibraryType = 'history';
+                    localStorage.setItem('emby_lib_id', 'history'); if (this.drama) this.drama.reset();
+                    localStorage.setItem('emby_lib_type', 'history');
+                    this.state.currentTab = 'home';
+                    this.updateTabHighlight();
+                    this.state.startIndex = 0;
+                    this.fetchVideos('history', null, false, this.state.playMode === 'random');
+                    this.toggleModal('libraryModal', false);
+                };
+                list.appendChild(histDiv);
 
                 if (playlistsData && playlistsData.Items && playlistsData.Items.length > 0) {
                     const headerPl = document.createElement('div');
@@ -1924,6 +2110,9 @@
                             this.stopCurrentPlayback();
                             this.state.currentPerson = null;
                             this.state.isFilteredByPerson = false;
+                            this.state.currentFolderFilter = null;
+                            this.state.isFilteredByFolder = false;
+                            this.state.preFilterState = null;
                             this.state.currentLibraryId = pl.Id;
                             this.state.currentLibraryType = 'playlist';
                             localStorage.setItem('emby_lib_id', pl.Id); if (this.drama) this.drama.reset();
@@ -1977,6 +2166,9 @@
                             this.stopCurrentPlayback();
                             this.state.currentPerson = null;
                             this.state.isFilteredByPerson = false;
+                            this.state.currentFolderFilter = null;
+                            this.state.isFilteredByFolder = false;
+                            this.state.preFilterState = null;
                             this.state.currentLibraryId = lib.Id;
                             this.state.currentLibraryType = 'library';
                             localStorage.setItem('emby_lib_id', lib.Id); if (this.drama) this.drama.reset();
@@ -2045,44 +2237,7 @@
             }
 
             async toggleFavorite() {
-                const item = this.state.videos[this.state.currentIndex];
-                if (!item) return;
-                const id = String(item.Id);
-                // 以 Emby API 的 UserData.IsFavorite 为单一数据源
-                if (!item.UserData) item.UserData = {};
-                const isFav = item.UserData.IsFavorite === true;
-                const { server, token, userId } = this.config;
-
-                // 乐观更新：先修改内存和 UI
-                item.UserData.IsFavorite = !isFav;
-                if (!isFav) {
-                    this.state.favorites.add(id);
-                    this.showToast('❤️ 已收藏');
-                } else {
-                    this.state.favorites.delete(id);
-                    this.showToast('取消收藏');
-                }
-                this.updateUI();
-
-                // 远端同步 Emby API
-                if (server && token && userId) {
-                    try {
-                        const ok = await EmbyXCommon.syncFavoriteStatus({ ...this.config, itemId: id, isFav: !isFav });
-                        if (!ok) {
-                            // 远端失败，回滚内存状态
-                            item.UserData.IsFavorite = isFav;
-                            if (isFav) this.state.favorites.add(id); else this.state.favorites.delete(id);
-                            this.updateUI();
-                            this.showToast('操作失败，请重试');
-                        }
-                    } catch (e) {
-                        console.error('收藏同步失败:', e);
-                        item.UserData.IsFavorite = isFav;
-                        if (isFav) this.state.favorites.add(id); else this.state.favorites.delete(id);
-                        this.updateUI();
-                        this.showToast('操作失败，请重试');
-                    }
-                }
+                return EmbyXCommon.toggleFavorite(this);
             }
 
             searchVideos(term) {
@@ -2094,208 +2249,19 @@
             }
 
             async showAddToPlaylist() {
-                const item = this.state.videos[this.state.currentIndex];
-                if (!item) return;
-
-                const list = document.getElementById('playlistAddList');
-                if (!list) return;
-
-                let playlists = [];
-                const cachedStr = localStorage.getItem('emby_views_cache');
-                if (cachedStr) {
-                    try {
-                        const cached = JSON.parse(cachedStr);
-                        playlists = cached.playlists?.Items || [];
-                    } catch (e) {}
-                }
-
-                if (playlists.length === 0) {
-                    try {
-                        this.toggleLoading(true);
-                        const { server, token, userId } = this.config;
-                        const res = await fetch(
-                            `${server}/emby/Users/${userId}/Items?Recursive=true&IncludeItemTypes=Playlist&api_key=${token}`,
-                            { headers: this.getAuthHeaders(token) }
-                        );
-                        if (res.ok) playlists = (await res.json()).Items || [];
-                    } catch (e) {
-                        this.showToast('获取播放列表失败');
-                    } finally {
-                        this.toggleLoading(false);
-                    }
-                }
-
-                // 直接从全量内存反向索引中读取当前视频所在的播放列表
-                const itemIdStr = String(item.Id);
-                const containedSet = this.state.itemPlaylistsMap[itemIdStr] || new Set();
-
-                // 排序：上次选择的播放列表优先置顶
-                if (this.state.lastSelectedPlaylist) {
-                    const lastIdStr = String(this.state.lastSelectedPlaylist.id);
-                    playlists.sort((a, b) => {
-                        if (String(a.Id) === lastIdStr) return -1;
-                        if (String(b.Id) === lastIdStr) return 1;
-                        return 0;
-                    });
-                }
-
-                list.innerHTML = '';
-                const headerCreateBtn = document.getElementById('modalCreatePlaylistBtn');
-                if (headerCreateBtn) headerCreateBtn.onclick = () => this.createNewPlaylist(item.Id);
-
-                // 2. 渲染已有播放列表
-                if (playlists.length === 0) {
-                    const emptyTip = document.createElement('div');
-                    emptyTip.className = 'col-span-2 p-3 text-center text-gray-400 text-xs';
-                    emptyTip.textContent = '暂无已有播放列表';
-                    list.appendChild(emptyTip);
-                } else {
-                    playlists.forEach(pl => {
-                        const plIdStr = String(pl.Id);
-                        const isContained = containedSet.has(plIdStr);
-                        const isLastSelected = this.state.lastSelectedPlaylist && String(this.state.lastSelectedPlaylist.id) === plIdStr;
-
-                        const div = document.createElement('div');
-                        div.setAttribute('tabindex', '0');
-                        div.className = `focusable-item p-2.5 rounded-xl cursor-pointer text-sm flex items-center gap-2 transition-all active:scale-95 ${
-                            isContained 
-                                ? 'bg-primary/20 text-primary font-bold border border-primary/40' 
-                                : isLastSelected
-                                    ? 'bg-white/15 text-white border border-primary/40'
-                                    : 'bg-white/10 text-gray-200 hover:bg-white/15 border border-white/5'
-                        }`;
-                        
-                        div.innerHTML = `
-                            <i data-lucide="${isContained ? 'check-circle' : 'list-video'}" class="w-4 h-4 flex-shrink-0 ${isContained ? 'text-primary' : ''}"></i>
-                            <span class="flex-1 truncate">${pl.Name}</span>
-                            ${isLastSelected ? '<span class="text-[10px] bg-primary/30 text-primary px-1.5 py-0.5 rounded">上次</span>' : ''}
-                        `;
-                        div.onclick = () => this.toggleItemPlaylist(pl.Id, pl.Name, item.Id, isContained);
-                        list.appendChild(div);
-                    });
-                }
-                lucide.createIcons({ nameAttr: 'data-lucide', nodes: [document.getElementById('addToPlaylistModal')] });
-                this.toggleModal('addToPlaylistModal', true);
+                return EmbyXCommon.showAddToPlaylist(this);
             }
 
             async createNewPlaylist(itemId) {
-                const name = prompt('请输入新播放列表名称：');
-                if (!name || !name.trim()) return;
-                const playlistName = name.trim();
-                const { server, token, userId } = this.config;
-                try {
-                    this.toggleLoading(true);
-                    const res = await fetch(
-                        `${server}/emby/Playlists?Name=${encodeURIComponent(playlistName)}&Ids=${itemId}&UserId=${userId}&api_key=${token}`,
-                        {
-                            method: 'POST',
-                            headers: this.getAuthHeaders(token)
-                        }
-                    );
-                    if (res.ok) {
-                        const data = await res.json();
-                        const plId = data.Id;
-                        this.showToast(`✅ 已创建并加入「${playlistName}」`);
-                        localStorage.removeItem('emby_views_cache');
-                        
-                        // 关联记录
-                        const itemIdStr = String(itemId);
-                        if (!this.state.itemPlaylistsMap[itemIdStr]) this.state.itemPlaylistsMap[itemIdStr] = new Set();
-                        if (plId) this.state.itemPlaylistsMap[itemIdStr].add(String(plId));
-                        if (plId) this.state.lastSelectedPlaylist = { id: plId, name: playlistName };
-                        
-                        this.updateUI();
-                        this.toggleModal('addToPlaylistModal', false);
-                    } else {
-                        this.showToast('创建播放列表失败');
-                    }
-                } catch (e) {
-                    this.showToast('网络错误');
-                } finally {
-                    this.toggleLoading(false);
-                }
+                return EmbyXCommon.createNewPlaylist(this, itemId);
             }
 
             async removeAllPlaylistsFromItem(itemId) {
-                const itemIdStr = String(itemId);
-                const set = this.state.itemPlaylistsMap[itemIdStr];
-                if (!set || set.size === 0) return;
-                const playlistIds = Array.from(set);
-                const { server, token } = this.config;
-                try {
-                    this.toggleLoading(true);
-                    await Promise.all(playlistIds.map(async plId => {
-                        try {
-                            await fetch(
-                                `${server}/emby/Playlists/${plId}/Items?ItemIds=${itemId}&EntryIds=${itemId}&api_key=${token}`,
-                                {
-                                    method: 'DELETE',
-                                    headers: this.getAuthHeaders(token)
-                                }
-                            );
-                        } catch(e) {}
-                    }));
-                    this.state.itemPlaylistsMap[itemIdStr].clear();
-                    this.showToast('已清空所有归类播放列表');
-                    this.updateUI();
-                } catch(e) {
-                    this.showToast('移除失败');
-                } finally {
-                    this.toggleLoading(false);
-                }
+                return EmbyXCommon.removeAllPlaylistsFromItem(this, itemId);
             }
 
             async toggleItemPlaylist(playlistId, playlistName, itemId, isRemove, isQuickAdd = false) {
-                const { server, token, userId } = this.config;
-                const itemIdStr = String(itemId);
-                const plIdStr = String(playlistId);
-
-                try {
-                    if (isQuickAdd) this.toggleLoading(true);
-                    
-                    let res;
-                    if (isRemove) {
-                        res = await fetch(
-                            `${server}/emby/Playlists/${playlistId}/Items?ItemIds=${itemId}&EntryIds=${itemId}&api_key=${token}`,
-                            {
-                                method: 'DELETE',
-                                headers: this.getAuthHeaders(token)
-                            }
-                        );
-                    } else {
-                        res = await fetch(
-                            `${server}/emby/Playlists/${playlistId}/Items?Ids=${itemId}&UserId=${userId}&api_key=${token}`,
-                            {
-                                method: 'POST',
-                                headers: this.getAuthHeaders(token)
-                            }
-                        );
-                    }
-
-                    if (res.ok) {
-                        if (!this.state.itemPlaylistsMap[itemIdStr]) this.state.itemPlaylistsMap[itemIdStr] = new Set();
-                        
-                        if (isRemove) {
-                            this.state.itemPlaylistsMap[itemIdStr].delete(plIdStr);
-                            this.showToast(`已从「${playlistName}」中移除`);
-                        } else {
-                            this.state.itemPlaylistsMap[itemIdStr].add(plIdStr);
-                            this.state.lastSelectedPlaylist = { id: playlistId, name: playlistName };
-                            this.showToast(`✅ 已添加到「${playlistName}」`);
-                        }
-
-                        this.updateUI();
-                        if (!isQuickAdd) {
-                            this.showAddToPlaylist(); // 重新洗牌渲染弹窗列表状态
-                        }
-                    } else {
-                        this.showToast(isRemove ? '移除失败' : '添加失败');
-                    }
-                } catch (e) {
-                    this.showToast('网络错误');
-                } finally {
-                    if (isQuickAdd) this.toggleLoading(false);
-                }
+                return EmbyXCommon.toggleItemPlaylist(this, playlistId, playlistName, itemId, isRemove, isQuickAdd);
             }
 
             filterByTag(tagName) {
@@ -2303,58 +2269,21 @@
             }
 
             getMetaHeightLimitElement() {
-                const personBtn = document.getElementById('personBtn');
-                if (personBtn && !personBtn.classList.contains('hidden') && personBtn.offsetParent !== null) {
-                    return personBtn.querySelector('div') || personBtn;
-                }
-                return Array.from(document.querySelectorAll('.right-toolbar > div'))
-                    .find(el => !el.classList.contains('hidden') && el.offsetParent !== null);
+                return EmbyXCommon.getMetaHeightLimitElement(this);
             }
 
             // ═══ 信息面板与视图控制 ═══
 
             collapseMetaInfo() {
-                const { videoTitle, videoDescription, videoDescriptionArea, videoDescriptionScroll } = this.dom;
-                if (!videoTitle || !videoDescription || !videoDescriptionArea || !videoDescriptionScroll) return;
-
-                videoTitle.classList.add('truncate');
-                videoTitle.classList.remove('whitespace-normal', 'break-all');
-                videoDescription.classList.add('line-clamp-2');
-                videoDescriptionArea.classList.remove('bg-black/60', 'backdrop-blur-md', 'rounded-xl', 'border', 'border-white/10', 'shadow-lg', 'overflow-hidden', 'mt-2');
-                videoDescriptionScroll.classList.remove('overflow-y-auto', 'overflow-x-hidden', 'overscroll-contain', 'my-[10px]', 'ml-3', 'mr-1', 'pr-3');
-                videoDescriptionArea.style.maxHeight = '';
-                videoDescriptionScroll.style.maxHeight = '';
-                videoDescriptionScroll.scrollTop = 0;
+                return EmbyXCommon.collapseMetaInfo(this);
             }
 
             expandMetaInfo() {
-                const { videoTitle, videoDescription, videoDescriptionArea, videoDescriptionScroll } = this.dom;
-                if (!videoTitle || !videoDescription || !videoDescriptionArea || !videoDescriptionScroll) return;
-
-                videoDescription.classList.remove('line-clamp-2');
-                videoTitle.classList.remove('truncate');
-                videoTitle.classList.add('whitespace-normal', 'break-all');
-                videoDescriptionArea.classList.add('bg-black/60', 'backdrop-blur-md', 'rounded-xl', 'border', 'border-white/10', 'shadow-lg', 'overflow-hidden', 'mt-2');
-                videoDescriptionScroll.classList.add('overflow-y-auto', 'overflow-x-hidden', 'overscroll-contain', 'my-[10px]', 'ml-3', 'mr-1', 'pr-3');
-                this.recalculateMetaInfoHeight();
+                return EmbyXCommon.expandMetaInfo(this);
             }
 
             recalculateMetaInfoHeight() {
-                const { metaInfoContainer, videoTitle, videoDescription, videoDescriptionArea, videoDescriptionScroll } = this.dom;
-                if (!metaInfoContainer || !videoTitle || !videoDescription || !videoDescriptionArea || !videoDescriptionScroll) return;
-                if (videoDescription.classList.contains('line-clamp-2')) return;
-
-                const limitEl = this.getMetaHeightLimitElement();
-                const limitTop = limitEl ? limitEl.getBoundingClientRect().top : 0;
-                const metaRect = metaInfoContainer.getBoundingClientRect();
-                const titleRect = videoTitle.getBoundingClientRect();
-                const areaRect = videoDescriptionArea.getBoundingClientRect();
-                const titleGap = Math.max(0, areaRect.top - titleRect.bottom);
-                const cardMaxHeight = Math.max(0, Math.floor(metaRect.bottom - limitTop - titleRect.height - titleGap));
-                const scrollMaxHeight = Math.max(0, cardMaxHeight - 22);
-
-                videoDescriptionArea.style.maxHeight = `${cardMaxHeight}px`;
-                videoDescriptionScroll.style.maxHeight = `${scrollMaxHeight}px`;
+                return EmbyXCommon.recalculateMetaInfoHeight(this);
             }
 
             updateUI() {
@@ -2432,14 +2361,7 @@
 
             // 删除失败原因 → 用户可读提示，避免所有错误都糊成「删除失败 (500)」
             describeDeleteFailure(reason, status) {
-                switch (reason) {
-                    case 'forbidden': return '❌ 权限不足，请使用有删除权限的账号';
-                    case 'not-found': return '❌ 文件不存在或已被删除';
-                    case 'server-error': return `❌ 服务端删除失败 (${status})，请检查媒体库文件权限`;
-                    case 'unsupported': return '❌ 当前存储源不支持删除';
-                    case 'network': return '❌ 删除失败：网络错误';
-                    default: return `❌ 删除失败 (${status})`;
-                }
+                return EmbyXCommon.describeDeleteFailure(reason, status);
             }
 
             async executeDelete() {
@@ -2459,7 +2381,16 @@
                     }
 
                     this.showToast('✅ 已删除');
+                    this.removeWatchHistoryItem(item.Id);
                     this.state.videos.splice(this.state.currentIndex, 1);
+                    if (this.state.preFilterState && Array.isArray(this.state.preFilterState.videos)) {
+                        const delId = String(item.Id);
+                        const beforeLen = this.state.preFilterState.videos.length;
+                        this.state.preFilterState.videos = this.state.preFilterState.videos.filter(v => String(v.Id) !== delId);
+                        if (this.state.preFilterState.videos.length < beforeLen && this.state.preFilterState.totalCount > 0) {
+                            this.state.preFilterState.totalCount--;
+                        }
+                    }
                     this.toggleModal('deleteConfirmModal', false);
 
                     if (this.state.viewMode === 'grid') {
@@ -2483,21 +2414,7 @@
             }
 
             showInterfaceTemp() {
-                const app = document.getElementById('app');
-                if (this.csTimer) clearTimeout(this.csTimer);
-
-                // 只有在流模式且处于全屏状态，且界面当前处于显示状态，
-                // 且当前没有任何弹窗遮罩时，才开启自动隐藏计时。
-                if (this.state.viewMode === 'grid') return;
-                if (this.isAnyModalOpen()) return;
-
-                if ((document.fullscreenElement || app.classList.contains('ios-pwa-fullscreen')) && !app.classList.contains('interface-hidden')) {
-                    // 全局自动清屏倒计时：默认三秒 (3000ms)
-                    // 注释：如果你想修改清屏等待时长，请修改下方的 3000 数值
-                    this.csTimer = setTimeout(() => {
-                        app.classList.add('interface-hidden');
-                    }, 3000);
-                }
+                return this.input?.showInterfaceTemp();
             }
 
             showProgressOSD(current, duration, autoHide = false) {
@@ -2517,96 +2434,77 @@
 
             // 服务端随机取样：Emby 全库随机；网格换一批额外掺入较旧视频
             async fetchRandomItems(libraryId, limit, isShuffleBatch = false, tag = null, person = null, ids = null) {
-                const { server, token, userId } = this.config;
-                const headers = this.getAuthHeaders(token);
-                let scope = '';
-                if (tag) scope += `&Tags=${encodeURIComponent(tag)}`;
-                else if (person) scope += `&Person=${encodeURIComponent(person)}`;
-                else if (ids) scope += `&Ids=${ids}`;
-                else if (libraryId && libraryId !== 'favorites') scope += `&ParentId=${libraryId}`;
-                else if (libraryId === 'favorites') scope += `&Filters=IsFavorite`;
-                const base = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=true&IncludeItemTypes=Movie,Episode,Video,MusicVideo&Fields=Overview,Path,RunTimeTicks,MediaSources,Tags,TagItems,SeriesName,ParentIndexNumber,IndexNumber${scope}`;
-                const request = async (extra, count) => {
-                    const res = await fetch(`${base}${extra}&SortBy=Random&Limit=${count}`, { headers });
-                    if (!res.ok) throw new Error(`服务器错误: ${res.status}`);
-                    return res.json();
-                };
-
-                const fresh = await request('', limit);
-                // 偏旧取样仅在 Emby 启用：MaxDateCreated 未在 Jellyfin 验证
-                const canBiasOlder = isShuffleBatch && !tag && !person && !ids && EmbyXCommon.getServerType() === 'emby';
-                if (!canBiasOlder) return fresh;
-
-                const olderLimit = Math.min(50, limit);
-                const cutoff = new Date(Date.now() - 180 * 864e5).toISOString();
-                const older = await request(`&MaxDateCreated=${cutoff}`, olderLimit);
-                const seen = new Set();
-                const merged = [];
-                for (const item of [...(older.Items || []), ...(fresh.Items || [])]) {
-                    if (seen.has(item.Id)) continue;
-                    seen.add(item.Id);
-                    merged.push(item);
-                    if (merged.length >= limit) break;
-                }
-                for (let i = merged.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [merged[i], merged[j]] = [merged[j], merged[i]];
-                }
-                return { Items: merged, TotalRecordCount: fresh.TotalRecordCount };
+                return EmbyXCommon.fetchRandomItems(this, libraryId, limit, isShuffleBatch, tag, person, ids);
             }
 
             // 替换队列但保持 currentIndex 与当前播放槽不变：已看过的保留在前，后续换成新顺序
             _applyQueueKeepingCurrent(items) {
-                const idx = this.state.currentIndex;
-                const current = this.state.videos[idx];
-                if (!current) {
-                    this.state.videos = items;
-                    this.state.currentIndex = 0;
-                    return;
-                }
-                const prefix = this.state.videos.slice(0, idx);
-                const seen = new Set(prefix.map(v => String(v.Id)));
-                seen.add(String(current.Id));
-                const rest = items.filter(v => !seen.has(String(v.Id)));
-                this.state.videos = [...prefix, current, ...rest];
+                return EmbyXCommon.applyQueueKeepingCurrent(this.state, items);
             }
 
             // 随机模式：原地洗牌 videos 数组，保持 currentIndex 不变
             // 这样 +1 下一个就是随机视频，且三槽预缓冲完全生效
             _shuffleAroundCurrent() {
-                const idx = this.state.currentIndex;
-                const cur = this.state.videos[idx];
-                // 整体洗牌
-                for (let i = this.state.videos.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [this.state.videos[i], this.state.videos[j]] = [this.state.videos[j], this.state.videos[i]];
+                return EmbyXCommon.shuffleAroundCurrent(this.state);
+            }
+
+            setSleepTimer(minutes) {
+                clearTimeout(this._sleepTimer);
+                this._sleepTimer = null;
+                const mins = Number(minutes) || 0;
+                this.config.sleepTimer = mins;
+                if (this.dom.configEndBehavior) {
+                    this.dom.configEndBehavior.value = mins > 0 ? String(mins) : 'continuous';
                 }
-                // 将当前视频放回其在数组中的原位置
-                const newPos = this.state.videos.findIndex(v => v.Id === cur.Id);
-                [this.state.videos[newPos], this.state.videos[idx]] = [this.state.videos[idx], this.state.videos[newPos]];
+                if (mins > 0) {
+                    this._sleepTimer = setTimeout(() => {
+                        this._sleepTimer = null;
+                        this.config.sleepTimer = 0;
+                        if (this.dom.configEndBehavior) this.dom.configEndBehavior.value = 'continuous';
+                        const slideIdx = (this.state.currentIndex % 3 + 3) % 3;
+                        const v = document.getElementById(`video-p${slideIdx}`);
+                        if (v && !v.paused) {
+                            v.pause();
+                            const btn = document.getElementById(`playBtn-${slideIdx}`);
+                            if (btn) btn.classList.add('paused');
+                        }
+                        this.showToast(`⏰ 已满 ${mins} 分钟，停止播放`);
+                    }, mins * 60 * 1000);
+                }
             }
 
             async togglePlayMode() {
+                const prev = this.state.playMode || 'sequence';
+                let next;
                 if (this.drama.isDramaMode()) {
-                    this.showToast('ℹ️ 短剧模式已锁定顺序播放');
-                    return;
+                    next = prev === 'loop' ? 'sequence' : 'loop';
+                } else {
+                    const order = ['sequence', 'random', 'loop'];
+                    next = order[(order.indexOf(prev) + 1) % order.length];
                 }
-                const isSeq = this.state.playMode === 'sequence';
-                this.state.playMode = isSeq ? 'random' : 'sequence';
-                localStorage.setItem('emby_play_mode', this.state.playMode);
+                this.state.playMode = next;
+                localStorage.setItem('emby_play_mode', next);
+                for (let j = 0; j < 3; j++) {
+                    const vid = document.getElementById(`video-p${j}`);
+                    if (vid) vid.loop = (next === 'loop');
+                }
 
-                const btn = this.dom.playModeBtn;
-                btn.innerHTML = `<i data-lucide="${isSeq ? 'shuffle' : 'repeat'}" class="stroke-current w-5 h-5"></i>`;
+                const playIcon = next === 'random' ? 'shuffle' : (next === 'loop' ? 'repeat-1' : 'repeat');
+                this.dom.playModeBtn.innerHTML = `<i data-lucide="${playIcon}" class="stroke-current w-5 h-5"></i>`;
                 lucide.createIcons();
 
-                if (isSeq) {
-                    // 切换随机：从全库重新取样，当前视频保持播放
+                if (next === 'random') {
+                    this._needReloadSeq = true;
                     await this.fetchVideos(this.state.currentLibraryId, null, false, true, false, '', false, true);
-                    this.showToast('🔀 随机播放（下一个）');
+                    this.showToast('🔀 随机播放');
+                } else if (next === 'loop') {
+                    this.showToast('🔂 单集循环');
                 } else {
-                    // 切回顺序：从最新列表重新加载，当前视频保持播放
-                    await this.fetchVideos(this.state.currentLibraryId, null, false, false, false, '', false, true);
-                    this.showToast('🔁 顺序播放（下一个）');
+                    if (this._needReloadSeq) {
+                        this._needReloadSeq = false;
+                        await this.fetchVideos(this.state.currentLibraryId, null, false, false, false, '', false, true);
+                    }
+                    this.showToast('🔁 顺序播放');
                 }
             }
 
@@ -2628,11 +2526,57 @@
                 this.switchSlide(nextIndex, 'up');
             }
 
+            savePreFilterState() {
+                if (this.state.preFilterState) return;
+                const slideIdx = (this.state.currentIndex % 3 + 3) % 3;
+                const v = document.getElementById(`video-p${slideIdx}`);
+                const resumeTime = (v && Number.isFinite(v.currentTime) && v.currentTime > 0) ? v.currentTime : 0;
+                this.state.preFilterState = {
+                    currentLibraryId: this.state.currentLibraryId,
+                    currentLibraryType: this.state.currentLibraryType,
+                    videos: [...this.state.videos],
+                    totalCount: this.state.totalCount,
+                    startIndex: this.state.startIndex || 0,
+                    currentIndex: this.state.currentIndex || 0,
+                    viewMode: this.state.viewMode,
+                    resumeTime
+                };
+            }
+
             resetFilters() {
                 this.state.currentPerson = null;
                 this.state.isFilteredByPerson = false;
                 this.state.currentTag = null;
                 this.state.isFilteredByTag = false;
+                this.state.currentFolderFilter = null;
+                this.state.isFilteredByFolder = false;
+                this.state.authorProfile = null;
+
+                const snap = this.state.preFilterState;
+                this.state.preFilterState = null;
+                if (snap && Array.isArray(snap.videos) && snap.videos.length > 0) {
+                    this.stopCurrentPlayback(false);
+                    this.state.currentLibraryId = snap.currentLibraryId;
+                    this.state.currentLibraryType = snap.currentLibraryType;
+                    this.state.videos = snap.videos;
+                    this.state.totalCount = snap.totalCount;
+                    this.state.startIndex = snap.startIndex;
+                    this.state.currentIndex = Math.min(snap.currentIndex, snap.videos.length - 1);
+
+                    if (snap.viewMode === 'stream') {
+                        this.setViewMode('stream');
+                        this.renderSlides();
+                        this.loadVideo(this.state.currentIndex, snap.resumeTime || 0);
+                        this.playVideo(this.state.currentIndex);
+                        this.showInterfaceTemp();
+                    } else {
+                        this.setViewMode('grid');
+                        if (this.mediaSession) this.mediaSession.sync(true);
+                        this.renderGridView();
+                    }
+                    return;
+                }
+
                 this.state.startIndex = 0;
                 this.state.viewMode = 'grid';
 
@@ -2684,7 +2628,7 @@
                 const isStream = this.state.viewMode === 'stream';
                 if (isStream) this.player.savePlaybackProgress(null, true);
 
-                if (isStream && (this.state.isFilteredByPerson || this.state.isFilteredByTag)) {
+                if (isStream && (this.state.isFilteredByPerson || this.state.isFilteredByTag || this.state.isFilteredByFolder)) {
                     this.resetFilters();
                     return;
                 }
@@ -2731,6 +2675,7 @@
                 } else {
                     this.input?.pushLayer('stream');
                     this.state.currentPerson = null;
+                    this.state.currentFolderFilter = null;
                     const app = document.getElementById('app');
                     if (app) app.classList.remove('grid-active');
                     this.dom.videoContainer.style.touchAction = 'pan-y';
@@ -2998,20 +2943,52 @@
                 if (personBtn) {
                     personBtn.onclick = async (e) => {
                         e.stopPropagation();
+                        if (personBtn.dataset.authorType === 'folder') {
+                            const folderId = personBtn.dataset.folderId;
+                            const folderName = personBtn.dataset.folderName;
+                            const isOpenList = personBtn.dataset.isOpenList === '1';
+                            if (folderId && this.grid && typeof this.grid.filterByFolder === 'function') {
+                                try {
+                                    await this.grid.filterByFolder(folderId, folderName, isOpenList);
+                                } catch (err) {
+                                    console.error('获取文件夹视频失败:', err);
+                                    this.showToast('获取文件夹视频失败');
+                                }
+                            }
+                            return;
+                        }
                         const personName = personBtn.dataset.personName;
                         if (personName) {
                             this.toggleLoading(true);
                             try {
                                 const { server, token, userId } = this.config;
-                                const url = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=true&IncludeItemTypes=Movie,Episode,Video,MusicVideo&Limit=150&Fields=Overview,Path,RunTimeTicks,MediaSources,Tags,TagItems&Person=${encodeURIComponent(personName)}`;
+                                const curLibId = this.state.currentLibraryId;
+                                const parentParam = (curLibId && curLibId !== 'favorites' && curLibId !== 'history') ? `&ParentId=${encodeURIComponent(curLibId)}` : '';
+                                const url = `${server}/emby/Users/${userId}/Items?api_key=${token}&Recursive=true&IncludeItemTypes=Movie,Episode,Video,MusicVideo&Limit=150&Fields=Overview,Path,RunTimeTicks,MediaSources,Tags,TagItems,ParentId&Person=${encodeURIComponent(personName)}${parentParam}`;
                                 const res = await fetch(url, {
                                     headers: this.getAuthHeaders(token)
                                 });
                                 if (res.ok) {
                                     const data = await res.json();
+                                    this.savePreFilterState();
+                                    this.stopCurrentPlayback();
                                     this.state.personVideos = data.Items || [];
                                     this.state.personTotalCount = data.TotalRecordCount || this.state.personVideos.length;
                                     this.state.currentPerson = personName;
+                                    this.state.currentFolderFilter = null;
+                                    this.state.isFilteredByFolder = false;
+                                    const actorProfile = {
+                                        type: 'person',
+                                        id: personName,
+                                        name: personName,
+                                        avatarUrl: EmbyXCommon.getPersonImageUrl(server, personName),
+                                        fallbackInitial: this._getAvatarInitial(personName),
+                                        dirPath: '',
+                                        fullDirPath: '',
+                                        bio: '',
+                                        links: []
+                                    };
+                                    this.state.authorProfile = actorProfile;
                                     this.state.viewMode = 'grid';
                                     this.input?.pushLayer('filter', { type: 'person', name: personName });
 
@@ -3028,6 +3005,7 @@
                                     }
                                     this.dom.videoContainer.style.touchAction = 'auto';
                                     this.renderGridView();
+                                    this.grid._loadAuthorProfileEnhancement(actorProfile, { isOpenList: false });
                                 }
                             } catch (err) {
                                 console.error('获取人物作品失败:', err);

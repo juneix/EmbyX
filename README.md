@@ -1,8 +1,12 @@
-# 📱 EmbyX
+<p align="center">
+  <img src="./pic/icon.png" width="128" alt="EmbyX Logo">
+</p>
+
+# 📱 EmbyX - Short Video & Photo Frame
 
 🇨🇳 [中文说明](./README_zh.md)
 
-EmbyX is a TikTok-style web player for Emby / Jellyfin / FygoOS and OpenList. Experience your private media library in a whole new, immersive way. 🎉
+A sleek, zero-build web player built for Emby, Jellyfin, FygoOS 🔥, and OpenList. Brings that addictive TikTok swipe feel to your private library—and turns any spare tablet into a slick digital photo frame. 🎉
 
 [![GitHub Release](https://img.shields.io/github/v/release/juneix/embyx?style=flat-square&logo=github&color=52B54B)](https://github.com/juneix/embyx/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/juneix/embyx?style=flat-square&logo=github&color=52B54B)](https://github.com/juneix/embyx/stargazers)
@@ -11,50 +15,64 @@ EmbyX is a TikTok-style web player for Emby / Jellyfin / FygoOS and OpenList. Ex
 [![License: MIT](https://img.shields.io/badge/License-MIT-gray?style=flat-square)](./LICENSE)
 [![Code Size](https://img.shields.io/github/languages/code-size/juneix/embyx?style=flat-square&color=gray)](https://github.com/juneix/embyx)
 
+![EmbyX-1](pic/embyx-1.webp)
 
+![EmbyX-2](pic/embyx-2.webp)
 
-![EmbyX-1](pic/poster1-en.webp)
+![EmbyX-3](pic/frame-1.webp)
 
-![EmbyX-2](pic/poster2-en.webp)
+![EmbyX-4](pic/frame-2.webp)
 
-## ✨ Features
+## ✨ What's Inside
 
+- **Endless Scroll**: TikTok-style vertical feed—smooth, immersive, zero clutter
+- **Direct Play**: Up to 8K AV1 on Android, no transcoding needed
+- **Grid View**: Clean poster wall with pagination and quick shuffle
+- **Play Modes**: Loop all / single, shuffle, and bedtime sleep timer
+- **Library Sync**: Syncs libraries, playlists, and favorites with Emby
+- **Drama & Albums**: Browse by folder tree—binge series or flip through photo sets
+- **Photo Frame**: 4 custom themes with clock and EXIF overlay
+- **Cast to TV**: AirPlay, Chromecast, and DLNA ready
+- **Auto-Transcode**: Smooth streaming on older gear or cellular data
+- **Couch Friendly**: Full keyboard & remote support for PC and TV
+- **PWA Ready**: Pin it to your home screen like a native app
+- **Privacy First**: Everything stays local—100% self-hosted vibes
 
-**💡 Core**
-- **Fluid Playback**: TikTok-style vertical scrolling for an **immersive** experience.
-- **Direct Play**: Up to **8K HEVC / AV1** on Android—no transcoding.
-- **Poster Wall**: Elegant album view with pagination and **shuffle**.
-- **Emby Sync**: Real-time sync for **libraries, playlists, and favorites**.
-- **Desktop Friendly**: Optimized for **keyboard & mouse**, Perfect for TV and PC.
-- **PWA Ready**: Install as a **standalone** app on your home screen or desktop.
-- **Privacy First**: All data stays **on your device**, no cloud uploads.
+## 📊 Standard vs. Player One
 
-**💎 Bonus**
-- **Short Drama Mode**: portrait viewing for TV Shows libraries and folder views
-- **Cast to TV**: AirPlay, Chromecast, and DLNA supported
-- **Auto-transcoding**: optimized for older devices or streaming on mobile data
+Core video and photo playback are free forever. **Player One** unlocks preview goodies and helps keep the project rolling:
+
+| Feature | Standard | Player One |
+| :--- | :--- | :--- |
+| **Core Playback** | Videos, photos, STRM | Same |
+| **Frame Themes** | Plain crossfade | 4 custom themes + clock & EXIF |
+| **Cast to TV** | AirPlay / Chromecast | Adds DLNA & themed frame casting |
+| **Quality** | Direct Play only | Transcoding presets for older gear |
+| **Servers** | 1 server | Up to 3 servers, quick switch |
+| **Creator Hub** | — | Tap the avatar to jump right into their collection |
+| **Folder Mode** | — | Dramas A→Z, albums Z→A |
 
 
 ## 🚀 Get Started
 
-Try EmbyX instantly via the official web app:
+Fire it up right in your browser—no setup headaches:
 - 🌐 **Main Site** - [embyx.5nav.eu.org](https://embyx.5nav.eu.org)
 - ⚡ **Mirror Site** - [embyx.5nav.pp.ua](https://embyx.5nav.pp.ua)
 
-Prefer full control? You can **self-host** EmbyX on your own server.
+Want full control? **Self-host** it on your own box.
 
 > [!NOTE]
-> EmbyX is open-source, and its core features are free forever. Tuning it took real effort and token costs, so early access requires "Player One" sponsorship.   
->    
-> Forks are welcome for learning and development. If you release a modified version, please credit the source and do not remove the unlock check.
+> EmbyX is open-source, and core playback stays free forever. Polishing it took a ton of time and token burn, so preview features require **Player One** sponsorship.
+>
+> Forks are welcome for learning and tinkering—just give credit and please don't strip the unlock check if you publish a modded build.
 
 📚 Full Guide: [GitHub Wiki](https://github.com/juneix/EmbyX/wiki)
 
 ## 📢 Spread the Word
 
-If EmbyX makes your digital life easier, please `star it on GitHub ⭐️`, or share it with your friends and the community! As an independent developer, your support is the best way to help this project grow.
+If EmbyX made your media setup way more fun, toss it a GitHub ⭐️ or tell a friend! Word of mouth means a ton to an indie dev.
 
-> Love it? [Donations are welcome!](#❤️-support-the-project)
+> Digging it? [Buy me a coffee!](#❤️-support--community)
 
 
 ## 🔮 Playback Performance
@@ -65,6 +83,7 @@ If EmbyX makes your digital life easier, please `star it on GitHub ⭐️`, or s
 | Android | Budget Phones (2016) | Budget Phones (2024) |
 | PC | Intel 6-8th Gen iGPU | Intel 11th Gen+ iGPU |
 
+---
 
 ## ⌨️ Shortcuts Guide
 
@@ -86,6 +105,7 @@ If EmbyX makes your digital life easier, please `star it on GitHub ⭐️`, or s
 | `F / Top Right` | Toggle Fullscreen |
 | `V / Title Area` | Media Info |
 
+---
 
 ## 📁 Directory Structure
 
@@ -93,28 +113,25 @@ If EmbyX makes your digital life easier, please `star it on GitHub ⭐️`, or s
 embyx/
 ├── zh/               # Chinese Version
 ├── en/               # English Version
-├── pic/              # Marketing & demo screenshots
-├── docker/           # Docker deployment configurations
-├── README.md         # English Documentation
-└── README_zh.md      # Chinese Documentation
+├── pic/              # Screenshots & assets
+├── docker/           # Docker configs
+├── README.md         # English README
+└── README_zh.md      # Chinese README
 ```
 
+---
 
 ## 🚀 Deployment
 
-### Option 1: Direct File Hosting (Recommended)
+### Option 1: Static Hosting (Recommended)
 
-Simply put all files from `en/` folder into your web server (Nginx, Apache, etc.)
+Drop everything inside `en/` into your web server (Nginx, Apache, etc.) and you're good to go.
 
-### Option 2: Docker Deployment
+### Option 2: Docker
 
-Don't want to mess with the environment? Just use Docker. Recommended GHCR for updates, Docker Hub for NAS.
+Don't feel like messing with a web server? Spin up Docker. GHCR is best for updates; NAS folks can use Docker Hub.
 
-- GHCR: `ghcr.io/juneix/embyx`
-- Docker Hub: `juneix/embyx`
-
-#### Docker CLI: 
-
+#### Docker CLI:
 ```bash
 docker run -d \
   --name embyx \
@@ -123,12 +140,13 @@ docker run -d \
   -e APP_PORT=8090 \
   ghcr.io/juneix/embyx
 ```
+
 #### Docker Compose:
 ```yaml
 services:
   embyx:
     image: ghcr.io/juneix/embyx
-    # image: juneix/embyx # Docker Hub Mirror 
+    # image: juneix/embyx # Docker Hub Mirror
     container_name: embyx
     restart: unless-stopped
     network_mode: host
@@ -137,15 +155,15 @@ services:
       - APP_PORT=8090 # Access Port
 ```
 
+
 ## ❤️ Support & Community
 
-If you find EmbyX useful, consider supporting its development or joining our community. Your word-of-mouth and support help this project grow!
+If EmbyX made your life easier, feel free to chip in or drop by the community. Appreciate the love!
 
 | Support | Community |
 | :--- | :--- |
 | [![Buy Me a Coffee](https://img.shields.io/badge/Ko--fi-Support%20Me-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/juneixtse) | [![Telegram Channel](https://img.shields.io/badge/Telegram-Join%20Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/juneix_en) |
 | [![Donate with PayPal](https://img.shields.io/badge/PayPal-Donate-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/juneixtse) | [![X (Twitter)](https://img.shields.io/badge/X-Follow%20Me-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/juneix_tse) |
-
 
 
 ## 🌟 Star History
@@ -155,4 +173,4 @@ If you find EmbyX useful, consider supporting its development or joining our com
 
 ## 📝 License
 
-MIT License — Feel free to use, PRs and Issues are welcome.
+MIT License — use it, tweak it, PRs and Issues welcome.

@@ -9,6 +9,7 @@ on:
     branches: [ main ]
     paths-ignore:
       - '**.md'
+      - 'pic/**'
     tags: [ 'v*' ]
   workflow_dispatch:
     inputs:

@@ -1,0 +1,12 @@
+{
+  "name": "embyx-park-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "impit": "^0.14.10",
+    "linkedom": "^0.18.12",
+    "tough-cookie": "6.1.0",
+    "undici": "^7.0.0"
+  }
+}

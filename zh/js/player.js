@@ -229,6 +229,11 @@
                 delete videoEl.dataset.resumeItemId;
             }
             videoEl.autoplay = autoplay && !videoEl.dataset.resumeTime;
+            videoEl.loop = (this.app.state?.playMode === 'loop');
+            const targetRate = Number(this.app.state?.playbackRate) || 1.0;
+            if ('preservesPitch' in videoEl) videoEl.preservesPitch = true;
+            if ('webkitPreservesPitch' in videoEl) videoEl.webkitPreservesPitch = true;
+            videoEl.playbackRate = targetRate;
             if (autoplay) videoEl.dataset.pendingPlay = 'true';
             else delete videoEl.dataset.pendingPlay;
             const isHls = forceHls || /\.m3u8(?:$|[?#])/i.test(src);
@@ -419,6 +424,12 @@
         }
 
         retryWithAltMode(index, item) {
+            if (item?._isOpenList) {
+                this.app.toggleLoading(false);
+                this.app.state.playbackMethod = 'Failed';
+                this.onError('PLAYBACK_FAILED');
+                return;
+            }
             const slideIdx = (this.app.state.currentIndex % 3 + 3) % 3;
             const v = document.getElementById(`video-p${slideIdx}`);
             if (!v) return;

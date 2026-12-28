@@ -2,10 +2,10 @@
   <img src="./pic/icon.png" width="128" alt="EmbyX Logo">
 </p>
 
-# 📱 EmbyX
+# 📱 EmbyX - 短视频 & 电子相框
 
 
-EmbyX 是一款专为 Emby / Jellyfin / 飞牛影视🔥/ OpenList 打造的 Web 原生应用，完美复刻抖音·短视频沉浸式交互，让你的私人媒体库焕发全新的刷片体验。🎉
+EmbyX 是一款专为 Emby / Jellyfin / 飞牛影视🔥/ OpenList 打造的 Web 原生应用，完美复刻抖音·短视频沉浸式交互，还能让旧平板变身动态照片、视频「数码相框」，让你的私人媒体库焕发全新的刷片体验，重现珍贵的回忆。🎉
 
 [![GitHub Release](https://img.shields.io/github/v/release/juneix/embyx?style=flat-square&logo=github&color=52B54B)](https://github.com/juneix/embyx/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/juneix/embyx?style=flat-square&logo=github&color=52B54B)](https://github.com/juneix/embyx/stargazers)
@@ -14,25 +14,42 @@ EmbyX 是一款专为 Emby / Jellyfin / 飞牛影视🔥/ OpenList 打造的 Web
 [![License: MIT](https://img.shields.io/badge/License-MIT-gray?style=flat-square)](./LICENSE)
 [![Code Size](https://img.shields.io/github/languages/code-size/juneix/embyx?style=flat-square&color=gray)](https://github.com/juneix/embyx)
 
-![EmbyX-1](pic/poster1-zh.webp)
+![EmbyX-1](pic/embyx-1.webp)
 
-![EmbyX-2](pic/poster2-zh.webp)
+![EmbyX-2](pic/embyx-2.webp)
+
+![EmbyX-3](pic/frame-1.webp)
+
+![EmbyX-4](pic/frame-2.webp)
 
 ## ✨ 功能特色
 
-**💡 核心功能**
-- **流式播放**：抖音操作习惯，沉浸式全屏体验
+- **沉浸刷片**：抖音瀑布流刷片，沉浸式全屏体验
 - **直接播放**：安卓最高支持 8K AV1 不转码
-- **相册视图**：封面墙浏览，支持分页、换一批
-- **Emby 同步**：支持媒体库、播放列表、收藏夹
-- **键鼠适配**：纯按键控制，电脑、电视轻松摸鱼
-- **PWA 支持**：添加到主屏幕 / 作为应用安装
-- **隐私第一**：数据本地存储，绝不上传云端
-
-**💎 头号玩家**
-- **短剧模式**：支持电视库、文件夹视图，竖屏刷剧
+- **网格视图**：封面墙浏览列表，支持分页、换一批
+- **播放模式**：循环（全部/单集）、随机、定时停止
+- **Emby 同步**：支持媒体库、播放列表、收藏夹等
+- **短剧 / 图集**：目录树浏览、竖屏刷剧与图集管理
+- **电子相框**：4 套相框主题，时钟➕EXIF 简介
 - **电视投屏**：AirPlay、Chromecast、DLNA 投屏
 - **自动转码**：适配部分老旧设备或外出流量场景
+- **键鼠适配**：纯按键控制，电脑、电视轻松摸鱼
+- **网页应用**：PWA 添加到主屏幕 / 作为应用安装
+- **隐私第一**：数据本地存储，专注自建媒体库
+
+## 📊 版本区别
+
+EmbyX 的视频、图片播放等基础功能永久免费，**头号玩家**可解锁预览体验功能，打赏助力我持续更新迭代：
+
+| 场景 / 能力 | 标准版 | 头号玩家 |
+| :--- | :--- | :--- |
+| **基础播放** | 视频、图片、STRM | 同左 |
+| **相框主题** | 淡入淡出 | 4 套定制主题，时钟➕EXIF 简介 |
+| **电视投屏** | AirPlay / Chromecast | 增加 DLNA、相框主题投屏 |
+| **播放策略** | 直接播放 | 支持转码预设，适配老旧设备 |
+| **多服务器** | 1 个服务器 | 3 个服务器，快速切换 |
+| **博主合集** | — | 点击右侧头像，直达博主合集 |
+| **文件夹** | — | 短剧顺序 A→Z，图集倒序 Z→A|
 
 
 ## 🚀 快速开始

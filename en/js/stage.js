@@ -57,6 +57,7 @@
                         <div id="playBtn-${i}" class="play-pause-btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="stroke-white w-8 h-8"><polygon points="6 3 20 12 6 21 6 3"/></svg>
                         </div>
+                        <button id="speedPill-${i}" type="button" class="speed-pill-btn">1.0x</button>
                     </div>
                 `;
                 this.container.appendChild(el);
@@ -67,6 +68,33 @@
                 document.getElementById('slide-1'),
                 document.getElementById('slide-2')
             ];
+
+            const speedSteps = [1.0, 1.25, 1.5, 2.0, 3.0, 0.75];
+            const formatRate = (r) => `${Number.isInteger(r) ? r.toFixed(1) : r}x`;
+            const applyRate = (rate) => {
+                this.app.state.playbackRate = rate;
+                for (let j = 0; j < 3; j++) {
+                    const pill = document.getElementById(`speedPill-${j}`);
+                    if (pill) pill.textContent = formatRate(rate);
+                    const vid = document.getElementById(`video-p${j}`);
+                    if (vid) {
+                        if ('preservesPitch' in vid) vid.preservesPitch = true;
+                        if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = true;
+                        vid.playbackRate = rate;
+                    }
+                }
+            };
+            applyRate(Number(this.app.state.playbackRate) || 1.0);
+            for (let j = 0; j < 3; j++) {
+                const pill = document.getElementById(`speedPill-${j}`);
+                if (!pill) continue;
+                pill.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const cur = Number(this.app.state.playbackRate) || 1.0;
+                    const idx = speedSteps.indexOf(cur);
+                    applyRate(speedSteps[(idx + 1) % speedSteps.length]);
+                });
+            }
 
             if (typeof lucide !== 'undefined' && lucide.createIcons) {
                 lucide.createIcons();
@@ -102,33 +130,38 @@
 
                 if (slideEl.dataset.id !== videoData.Id) {
                     slideEl.dataset.id = videoData.Id;
-                    const posterSrc = this.app.getImageSrc(videoData);
+                    const posterSrc = this.app.getImageSrc(videoData, '');
 
-                    // 封面平滑更新：预载完成后再赋值，根据填充模式控制可见度
+                    // Smooth cover update: keep clean black frame when no real poster exists
                     const isBlurredBg = (this.app.castManager && this.app.castManager.isCasting) || !this.app.state.isScaleFill;
                     const thumbEl = document.getElementById(`thumb-${slideIdx}`);
                     if (thumbEl) {
-                        const tempImg = new Image();
-                        tempImg.onload = () => {
-                            if (slideEl.dataset.id === videoData.Id) {
-                                thumbEl.src = posterSrc;
-                                thumbEl.style.opacity = isBlurredBg ? '0' : '1';
-                            }
-                        };
-                        tempImg.onerror = () => {
-                            if (slideEl.dataset.id === videoData.Id) {
-                                thumbEl.src = this.app.getImageSrc(null);
-                                thumbEl.style.opacity = isBlurredBg ? '0' : '1';
-                            }
-                        };
-                        tempImg.src = posterSrc;
+                        if (posterSrc) {
+                            const tempImg = new Image();
+                            tempImg.onload = () => {
+                                if (slideEl.dataset.id === videoData.Id) {
+                                    thumbEl.src = posterSrc;
+                                    thumbEl.style.opacity = isBlurredBg ? '0' : '1';
+                                }
+                            };
+                            tempImg.onerror = () => {
+                                if (slideEl.dataset.id === videoData.Id) {
+                                    thumbEl.removeAttribute('src');
+                                    thumbEl.style.opacity = '0';
+                                }
+                            };
+                            tempImg.src = posterSrc;
+                        } else {
+                            thumbEl.removeAttribute('src');
+                            thumbEl.style.opacity = '0';
+                        }
                     }
 
                     // 模糊背景预就位
                     const posterEl = document.getElementById(`poster-${slideIdx}`);
                     if (posterEl) {
-                        posterEl.style.backgroundImage = `url('${posterSrc}')`;
-                        posterEl.style.opacity = isBlurredBg ? '0.7' : '0';
+                        posterEl.style.backgroundImage = posterSrc ? `url('${posterSrc}')` : '';
+                        posterEl.style.opacity = (posterSrc && isBlurredBg) ? '0.7' : '0';
                     }
                     const overlayEl = document.getElementById(`overlay-${slideIdx}`);
                     if (overlayEl) {
@@ -237,6 +270,8 @@
             let x0 = 0, y0 = 0, t0 = 0;
             let longPressTimer = null;
             let clickTimer = null;
+            let comboTimer = null;
+            let inCombo = false;
             let clickCount = 0;
             let targetTime = 0;
             let originalTime = 0;
@@ -263,9 +298,10 @@
             const resetSpeed = () => {
                 clearTimeout(longPressTimer);
                 if (speedToast) speedToast.classList.add('opacity-0');
+                const baseRate = Number(this.app.state.playbackRate) || 1.0;
                 const slideIdx = (this.app.state.currentIndex % 3 + 3) % 3;
                 const v = document.getElementById(`video-p${slideIdx}`);
-                if (v && v.playbackRate !== 1.0) v.playbackRate = 1.0;
+                if (v && v.playbackRate !== baseRate) v.playbackRate = baseRate;
             };
 
             const isExcluded = (target) => {
@@ -290,7 +326,8 @@
                     '#switchCastDeviceBtn',
                     '#castPlayPauseBtn',
                     '#deleteConfirmModal',
-                    '.profile-layer'
+                    '.profile-layer',
+                    '.speed-pill-btn'
                 ];
                 return excluded.some(sel => target.closest(sel));
             };
@@ -319,7 +356,11 @@
                 longPressTimer = setTimeout(() => {
                     if (state === 'IDLE' && gestureActive && (!this.app.isAnyModalOpen || !this.app.isAnyModalOpen())) {
                         state = 'SPEED';
-                        if (v) v.playbackRate = 2.0;
+                        if (v) {
+                            if ('preservesPitch' in v) v.preservesPitch = true;
+                            if ('webkitPreservesPitch' in v) v.webkitPreservesPitch = true;
+                            v.playbackRate = 2.0;
+                        }
                         if (speedToast) speedToast.classList.remove('opacity-0');
                     }
                 }, 300);
@@ -419,7 +460,14 @@
                     return;
                 }
 
-                if (Math.abs(diffX) <= 15 && Math.abs(diffY) <= 15 && time < 350) {
+                if (Math.abs(diffX) <= 25 && Math.abs(diffY) <= 25 && time < 350) {
+                    const w = window.innerWidth;
+                    if (inCombo && t.clientX >= w / 4 && t.clientX <= w * 3 / 4) {
+                        clearTimeout(comboTimer);
+                        comboTimer = setTimeout(() => { inCombo = false; }, 500);
+                        this.onDoubleTap(t.clientX, t.clientY);
+                        return;
+                    }
                     clickCount++;
                     if (clickCount === 1) {
                         clickTimer = setTimeout(() => {
@@ -435,12 +483,14 @@
                     } else if (clickCount === 2) {
                         clearTimeout(clickTimer);
                         clickCount = 0;
-                        const w = window.innerWidth;
                         if (t.clientX < w / 4) {
                             this.onDoubleTapSkip('rewind', t.clientX, t.clientY);
                         } else if (t.clientX > w * 3 / 4) {
                             this.onDoubleTapSkip('forward', t.clientX, t.clientY);
                         } else {
+                            inCombo = true;
+                            clearTimeout(comboTimer);
+                            comboTimer = setTimeout(() => { inCombo = false; }, 500);
                             this.onDoubleTap(t.clientX, t.clientY);
                         }
                     }
@@ -494,14 +544,6 @@
             window.addEventListener('blur', resetSpeed);
         }
 
-        spawnHeart(x, y) {
-            const heart = document.createElement('div');
-            heart.className = 'heart-anim absolute pointer-events-none z-50';
-            heart.style.cssText = `left:${x - 32}px;top:${y - 32}px;--rot:${Math.floor(Math.random() * 40) - 20}deg`;
-            heart.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="drop-shadow-xl"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
-            document.getElementById('app').appendChild(heart);
-            setTimeout(() => heart.remove(), 900);
-        }
     }
 
     window.StageEngine = StageEngine;

@@ -87,9 +87,13 @@
             return normalized;
         }
 
+        isSlotConfigured(slot) {
+            return !!(slot && slot.url && (slot.token || slot.type === 'bing'));
+        }
+
         getConfiguredSlotCount(slots = null) {
             const list = slots || this.getSlots();
-            return list.filter(s => s && s.url && s.token).length;
+            return list.filter(s => this.isSlotConfigured(s)).length;
         }
 
         _readActiveLibSnapshot(prevLib = {}) {
@@ -152,14 +156,14 @@
             ACTIVE_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
 
             const slot = list[targetIndex];
-            if (slot && slot.url && slot.token) {
+            if (this.isSlotConfigured(slot)) {
                 const type = slot.type || 'emby';
                 localStorage.setItem('embyx_server_type', type);
                 localStorage.setItem('emby_server', slot.url);
                 localStorage.setItem('emby_user', slot.user || '');
-                localStorage.setItem('emby_token', slot.token);
+                localStorage.setItem('emby_token', slot.token || '');
                 localStorage.setItem('emby_uid', slot.userId || '');
-                localStorage.setItem('emby_server_id', slot.targetId || '');
+                localStorage.setItem('emby_server_id', type === 'bing' ? '' : (slot.targetId || ''));
                 localStorage.setItem('emby_pwd_len', String(slot.pwdLen || 0));
                 localStorage.setItem('emby_can_delete', slot.canDelete ? 'true' : 'false');
 
@@ -258,8 +262,11 @@
             }
 
             const unlocked = this.isEditingSlotUnlocked();
+            const isSlotOpenList = (slot && slot.token
+                ? slot.type
+                : (targetIdx === this.activeSlot ? EmbyXCommon.getServerType() : '')) === 'openlist';
             if (app.dom.configPlayQuality) {
-                app.dom.configPlayQuality.value = unlocked ? (app.config.playQuality || 'direct') : 'direct';
+                app.dom.configPlayQuality.value = (!isSlotOpenList && unlocked) ? (app.config.playQuality || 'direct') : 'direct';
             }
             if (app.dom.configShortDrama) {
                 app.dom.configShortDrama.checked = unlocked ? !!app.config.shortDrama : false;
@@ -277,8 +284,8 @@
             const slots = this.getSlots();
             const configuredCount = this.getConfiguredSlotCount(slots);
             const isPaid = !!(window.DonateManager && typeof window.DonateManager.isPlayerOne === 'function' && window.DonateManager.isPlayerOne());
-            // Anti-lockout: show slot tabs when Player One is active OR >1 slots are already configured; always hide in fnOS gateway
-            const showTabs = !this.isFnosGatewayEnv() && (isPaid || configuredCount > 1);
+            // Show slot tabs when Player One is active OR >1 slots are already configured
+            const showTabs = isPaid || configuredCount > 1;
 
             if (container) {
                 container.classList.toggle('hidden', !showTabs);
@@ -329,23 +336,52 @@
             if (!this.app) return;
             const app = this.app;
 
+            // /bing is a temporary demo source for pic.html: silently clear it when returning to index.html
+            if (this.keyPrefix === 'emby' && localStorage.getItem('embyx_server_type') === 'bing') {
+                const slots = this.getSlots();
+                const curIdx = this.getActiveSlot();
+                slots.forEach((s, idx) => {
+                    if (s && s.type === 'bing') slots[idx] = null;
+                });
+                const fallbackIdx = slots.findIndex(s => s && s.url && s.token);
+                this.saveSlots(slots);
+                if (fallbackIdx !== -1) {
+                    this.applySlotToActiveStorage(fallbackIdx, slots);
+                } else {
+                    ACTIVE_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
+                    localStorage.setItem(ACTIVE_SLOT_KEY, String(curIdx));
+                }
+            }
+
             app.config.server = localStorage.getItem('emby_server') || '';
             app.config.user = localStorage.getItem('emby_user') || '';
             app.config.token = localStorage.getItem('emby_token') || '';
             app.config.userId = localStorage.getItem('emby_uid') || '';
             // Play quality and drama mode are index.html only; pic.html has no such controls
             if (app.dom.configPlayQuality) {
-                app.config.playQuality = localStorage.getItem('emby_play_quality') || 'direct';
+                const isOpenList = EmbyXCommon.getServerType() === 'openlist';
+                app.config.playQuality = isOpenList ? 'direct' : (localStorage.getItem('emby_play_quality') || 'direct');
                 app.config.useStatic = (app.config.playQuality === 'direct');
             }
-            app.config.autoplay = localStorage.getItem(this.keyPrefix + '_autoplay') !== 'false';
             if (app.dom.configShortDrama) app.config.shortDrama = localStorage.getItem('emby_shortdrama') === 'true';
-            app.config.deleteMode = localStorage.getItem('emby_delete_mode') === 'true';
+            app.config.deleteMode = localStorage.getItem(this.keyPrefix + '_delete_mode') === 'true';
             app.config.serverType = EmbyXCommon.getServerType();
             app.config.fnOS = (app.config.serverType === 'fnos');
             app.config.serverId = localStorage.getItem('emby_server_id') || '';
             // Account-level delete permission (unified in emby_can_delete from Policy / /api/me)
             app.config.canDelete = localStorage.getItem('emby_can_delete') === 'true';
+
+            // fnOS is video-only: keep its slot intact for index.html, silently clear runtime state in pic.html
+            if (this.keyPrefix === 'emby_pic' && app.config.serverType === 'fnos') {
+                app.config.server = '';
+                app.config.user = '';
+                app.config.token = '';
+                app.config.userId = '';
+                app.config.serverId = '';
+                app.config.canDelete = false;
+                app.config.fnOS = false;
+                app.config.serverType = 'emby';
+            }
 
             // Sync active slot snapshot
             this.activeSlot = this.getActiveSlot();
@@ -360,15 +396,15 @@
             app.config.deviceId = localStorage.getItem('emby_device_id');
 
             // Load interaction states
-            const savedScale = localStorage.getItem('emby_is_scale_fill');
+            const savedScale = localStorage.getItem(this.keyPrefix + '_is_scale_fill');
             if (savedScale !== null) app.state.isScaleFill = savedScale === 'true';
 
             const savedMute = localStorage.getItem('emby_is_muted');
             if (savedMute !== null && 'isMuted' in app.state) app.state.isMuted = savedMute === 'true';
 
-            const savedPlayMode = localStorage.getItem('emby_play_mode');
+            const savedPlayMode = localStorage.getItem(this.keyPrefix + '_play_mode');
             if (savedPlayMode !== null) app.state.playMode = savedPlayMode;
-            if (app.config.shortDrama) app.state.playMode = 'sequence';
+            if (this.keyPrefix === 'emby' && app.config.shortDrama) app.state.playMode = 'sequence';
 
             const savedLibId = localStorage.getItem(this.keyPrefix + '_lib_id');
             const savedLibType = localStorage.getItem(this.keyPrefix + '_lib_type');
@@ -378,6 +414,9 @@
             } else if (EmbyXCommon.getServerType() === 'openlist') {
                 const openlistBase = localStorage.getItem('openlist_base_path') || '/';
                 app.state.currentLibraryId = openlistBase;
+                app.state.currentLibraryType = 'library';
+            } else if (EmbyXCommon.getServerType() === 'bing') {
+                app.state.currentLibraryId = 'bing';
                 app.state.currentLibraryType = 'library';
             } else {
                 app.state.currentLibraryId = 'favorites';
@@ -389,7 +428,9 @@
             if (app.dom.configUser) app.dom.configUser.value = app.config.user;
             this._syncPwdPlaceholder();
             if (app.dom.configPlayQuality) app.dom.configPlayQuality.value = app.config.playQuality;
-            if (app.dom.configAutoplay) app.dom.configAutoplay.checked = app.config.autoplay;
+            if (app.dom.configEndBehavior) {
+                app.dom.configEndBehavior.value = app.config.sleepTimer > 0 ? String(app.config.sleepTimer) : 'continuous';
+            }
             if (app.dom.configShortDrama) app.dom.configShortDrama.checked = app.config.shortDrama;
             if (app.dom.configDeleteMode) app.dom.configDeleteMode.checked = app.config.deleteMode;
 
@@ -402,7 +443,8 @@
             // Only re-check the account permission when the delete switch is on
             if (app.config.deleteMode) this.refreshDeletePermission();
             if (app.dom.playModeBtn) {
-                app.dom.playModeBtn.innerHTML = `<i data-lucide="${app.config.autoplay ? 'repeat' : 'repeat-1'}" class="stroke-current w-5 h-5"></i>`;
+                const modeIcon = app.state.playMode === 'random' ? 'shuffle' : (app.state.playMode === 'loop' ? 'repeat-1' : 'repeat');
+                app.dom.playModeBtn.innerHTML = `<i data-lucide="${modeIcon}" class="stroke-current w-5 h-5"></i>`;
                 if (window.lucide) lucide.createIcons();
             }
 
@@ -500,11 +542,23 @@
                 }
                 const box = document.getElementById('fnosOAuthBox');
                 const titleEl = document.getElementById('fnosOAuthTitle');
+                const closeBtn = document.getElementById('closeFnosOAuthBoxBtn');
+                if (closeBtn && !closeBtn._bound) {
+                    closeBtn._bound = true;
+                    closeBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this._fnosOAuthDismissed = true;
+                        if (box) box.classList.add('hidden');
+                    });
+                }
                 if (box) {
                     if (titleEl && config.server_name) {
-                        titleEl.textContent = `fnOS Video detected: ${config.server_name}`;
+                        const isPic = /pic\.html$/i.test(location.pathname);
+                        titleEl.textContent = `${isPic ? 'fnOS Photos detected' : 'fnOS Video detected'}: ${config.server_name}`;
                     }
-                    box.classList.remove('hidden');
+                    if (!this._fnosOAuthDismissed) {
+                        box.classList.remove('hidden');
+                    }
                     if (window.lucide) lucide.createIcons({ root: box });
                 }
             } catch (e) {
@@ -576,6 +630,29 @@
             const app = this.app;
 
             let server = app.dom.configServer.value.trim().replace(/\/$/, "");
+            if (this.keyPrefix === 'emby_pic' && server.toLowerCase() === '/bing') {
+                const slots = this.getSlots();
+                const targetIdx = this.editingSlot;
+                const prevType = localStorage.getItem('embyx_server_type') || '';
+                const shouldReload = targetIdx !== this.activeSlot || prevType !== 'bing';
+                slots[targetIdx] = {
+                    type: 'bing',
+                    url: '/bing',
+                    user: '',
+                    token: '',
+                    userId: '',
+                    targetId: '',
+                    pwdLen: 0,
+                    canDelete: false
+                };
+                this.saveSlots(slots);
+                this.applySlotToActiveStorage(targetIdx, slots);
+                this.activeSlot = targetIdx;
+                this.editingSlot = targetIdx;
+                this.loadConfig();
+                if (app.dom.configPwd) app.dom.configPwd.value = '';
+                return { shouldReload, sourceChanged: true, isBing: true };
+            }
             const user = app.dom.configUser.value.trim();
             // Leading/trailing spaces are legal password characters — never trim.
             const pwdEl = app.dom.configPwd;
@@ -583,7 +660,9 @@
 
             const playQuality = app.dom.configPlayQuality ? app.dom.configPlayQuality.value : 'direct';
             const isStatic = playQuality === 'direct';
-            const autoplay = app.dom.configAutoplay ? app.dom.configAutoplay.checked : true;
+            const sleepTimer = app.dom.configEndBehavior
+                ? (Number(app.dom.configEndBehavior.value) || 0)
+                : 0;
             const shortDrama = app.dom.configShortDrama ? app.dom.configShortDrama.checked : false;
             const deleteMode = app.dom.configDeleteMode ? app.dom.configDeleteMode.checked : false;
 
@@ -698,10 +777,21 @@
                     }
                 }
 
-                this.savePrefs({ playQuality, autoplay, shortDrama, deleteMode });
+                this.savePrefs({ playQuality, shortDrama, deleteMode });
                 if (typeof app.savePageConfig === 'function') app.savePageConfig();
-                app.config = { ...app.config, playQuality, useStatic: isStatic, autoplay, shortDrama, deleteMode };
+                app.config = { ...app.config, playQuality, useStatic: isStatic, shortDrama, deleteMode };
+                if (typeof app.setSleepTimer === 'function') app.setSleepTimer(sleepTimer);
                 this.syncDeleteBtnVisibility();
+
+                const cleanSlots = this.getSlots();
+                let removedBing = false;
+                cleanSlots.forEach((s, idx) => {
+                    if (s && s.type === 'bing') {
+                        cleanSlots[idx] = null;
+                        removedBing = true;
+                    }
+                });
+                if (removedBing) this.saveSlots(cleanSlots);
 
                 const shouldReload = slotSwitched || sourceChanged;
                 return { sourceChanged, shouldReload };
@@ -814,17 +904,18 @@
             app.dom.deleteBtn.style.display = visible ? 'flex' : 'none';
         }
 
-        // Persist shared preferences without overwriting saved values from locked controls
-        savePrefs({ playQuality, autoplay, shortDrama, deleteMode }) {
-            localStorage.setItem(this.keyPrefix + '_autoplay', autoplay);
+        // Persist page preferences isolated by keyPrefix without overwriting saved values from locked controls
+        savePrefs({ playQuality, shortDrama, deleteMode }) {
             const dom = (this.app && this.app.dom) || {};
-            if (dom.configPlayQuality && !dom.configPlayQuality.disabled) {
-                localStorage.setItem('emby_play_quality', playQuality);
+            if (this.keyPrefix === 'emby') {
+                if (dom.configPlayQuality && !dom.configPlayQuality.disabled) {
+                    localStorage.setItem('emby_play_quality', playQuality);
+                }
+                if (dom.configShortDrama && !dom.configShortDrama.disabled) {
+                    localStorage.setItem('emby_shortdrama', shortDrama);
+                }
             }
-            if (dom.configShortDrama && !dom.configShortDrama.disabled) {
-                localStorage.setItem('emby_shortdrama', shortDrama);
-            }
-            localStorage.setItem('emby_delete_mode', deleteMode);
+            localStorage.setItem(this.keyPrefix + '_delete_mode', deleteMode);
         }
 
         async resetConfig() {
@@ -846,7 +937,7 @@
                 this.saveSlots(slots);
 
                 if (wasActive) {
-                    const nextIdx = slots.findIndex(s => s && s.url && s.token);
+                    const nextIdx = slots.findIndex(s => this.isSlotConfigured(s));
                     if (nextIdx !== -1) {
                         this.applySlotToActiveStorage(nextIdx, slots);
                         location.reload();

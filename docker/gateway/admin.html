@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EmbyX 工作台</title>
+<style>
+  :root, [data-theme="light"] {
+    color-scheme: light;
+    --bg: #f5f5f7;
+    --sidebar: #ececef;
+    --card: #ffffff;
+    --surface: #f2f2f5;
+    --surface-hover: #e8e8ed;
+    --code-bg: #f0f0f3;
+    --line: rgba(0, 0, 0, 0.08);
+    --line-strong: rgba(0, 0, 0, 0.14);
+    --fg: #1d1d1f;
+    --heading: #1d1d1f;
+    --muted: #6e6e73;
+    --green: #3d9f37;
+    --green-fg: #ffffff;
+    --green-soft: rgba(61, 159, 55, 0.12);
+    --green-border: rgba(61, 159, 55, 0.28);
+    --warn: #b45309;
+    --warn-soft: rgba(245, 158, 11, 0.14);
+    --warn-border: rgba(245, 158, 11, 0.3);
+    --red: #dc2626;
+    --red-soft: rgba(220, 38, 38, 0.1);
+    --overlay: rgba(245, 245, 247, 0.82);
+    --toast-bg: #1d1d1f;
+    --toast-fg: #f5f5f7;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    --shadow-nav: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #161618;
+    --sidebar: #1c1c1f;
+    --card: #222226;
+    --surface: #1a1a1d;
+    --surface-hover: #2c2c31;
+    --code-bg: #1a1a1d;
+    --line: rgba(255, 255, 255, 0.09);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --fg: #f5f5f7;
+    --heading: #e8e8ed;
+    --muted: #98989f;
+    --green: #52b54b;
+    --green-fg: #0b120b;
+    --green-soft: rgba(82, 181, 75, 0.16);
+    --green-border: rgba(82, 181, 75, 0.34);
+    --warn: #fbbf24;
+    --warn-soft: rgba(245, 158, 11, 0.14);
+    --warn-border: rgba(245, 158, 11, 0.32);
+    --red: #f87171;
+    --red-soft: rgba(239, 68, 68, 0.16);
+    --overlay: rgba(16, 16, 18, 0.82);
+    --toast-bg: #2c2c31;
+    --toast-fg: #f5f5f7;
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --shadow-nav: 0 1px 3px rgba(0, 0, 0, 0.3);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); min-height: 100vh; -webkit-font-smoothing: antialiased; transition: background .2s ease, color .2s ease; }
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar { width: 224px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--line); padding: 20px 12px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
+  .brand { padding: 4px 10px 16px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+  .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; color: var(--heading); }
+  .brand-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .nav-btn { width: 100%; display: flex; align-items: center; gap: 10px; background: transparent; color: var(--muted); border: 1px solid transparent; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; cursor: pointer; text-align: left; transition: background .15s, color .15s, box-shadow .15s; }
+  .nav-btn svg { width: 16px; height: 16px; flex-shrink: 0; opacity: .82; }
+  .nav-btn:hover { color: var(--fg); background: var(--surface-hover); }
+  .nav-btn.active { color: var(--fg); background: var(--card); border-color: var(--line); box-shadow: var(--shadow-nav); font-weight: 600; }
+  .nav-btn.active svg { color: var(--green); opacity: 1; }
+  .sidebar-spacer { flex: 1; }
+  .theme-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--card); color: var(--muted); border: 1px solid var(--line); padding: 7px 10px; border-radius: 9px; font-size: 12px; font-weight: 500; cursor: pointer; transition: color .15s, border-color .15s; margin-bottom: 6px; }
+  .theme-btn:hover { color: var(--fg); border-color: var(--line-strong); }
+  .theme-btn svg { width: 14px; height: 14px; }
+  .main { flex: 1; min-width: 0; padding: 28px 32px 60px; }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 0; color: var(--heading); }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--green-soft); color: var(--green); font-weight: 600; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; display: flex; flex-direction: column; gap: 6px; }
+  .info-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .info-line code { color: var(--fg); background: var(--code-bg); border: 1px solid var(--line); padding: 2px 8px; border-radius: 6px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+  .copy-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 7px; background: var(--card); color: var(--muted); border: 1px solid var(--line); cursor: pointer; transition: color .15s, border-color .15s; }
+  .copy-btn:hover { color: var(--fg); border-color: var(--line-strong); }
+  .copy-btn.copied { color: var(--green); border-color: var(--green-border); }
+  [data-theme="light"] .theme-icon-gh { filter: invert(1); }
+  [data-theme="dark"] .theme-icon-gh { filter: none; }
+  .copy-btn svg { width: 14px; height: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; box-shadow: var(--shadow-card); }
+  .card h2 { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: var(--heading); }
+  .card-desc { font-size: 12px; color: var(--muted); margin: 0 0 14px; line-height: 1.5; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type="text"], input[type="password"], textarea, select { background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 9px; padding: 9px 12px; font-size: 13px; outline: none; transition: border-color .15s, background .15s; }
+  input[type="text"], textarea { width: 100%; }
+  input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:focus { border-color: var(--green); background: var(--card); }
+  .row input:not([type="checkbox"]) { flex: 1; min-width: 170px; }
+  button { background: var(--green); color: var(--green-fg); border: none; border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s, background .15s; }
+  button:hover:not(:disabled) { opacity: .9; }
+  button.sec { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+  button.sec:hover:not(:disabled) { background: var(--surface-hover); opacity: 1; }
+  button.danger { background: var(--red-soft); color: var(--red); border: 1px solid transparent; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .item { border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; background: var(--surface); }
+  .item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .item-title { font-weight: 600; font-size: 14px; color: var(--heading); }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--surface-hover); color: var(--muted); margin-right: 4px; font-weight: 500; }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.ok { background: var(--green-soft); color: var(--green); }
+  .tag.err { background: var(--red-soft); color: var(--red); }
+  .pill { display: inline-flex; align-items: center; font-size: 11px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line); cursor: pointer; font-weight: 500; transition: opacity .15s; }
+  .pill.proxy { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+  .pill.direct { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+  .pill:hover { opacity: .85; }
+  .log-box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; max-height: 480px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; }
+  .log-row { padding: 4px 0; border-bottom: 1px solid var(--line); word-break: break-all; }
+  .log-row:last-child { border-bottom: none; }
+  .log-ts { color: var(--muted); margin-right: 6px; }
+  .log-lv.error { color: var(--red); }
+  .log-lv.info { color: var(--green); }
+  .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .toolbar-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .toolbar-group button { padding: 6px 10px; font-size: 12px; }
+  .chk-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; margin-right: 4px; }
+  .chk { width: 15px; height: 15px; accent-color: var(--green); cursor: pointer; margin: 0; }
+  .item-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .item-badges { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+  .actions button { padding: 6px 10px; font-size: 12px; }
+  .feed-sel { background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 5px 8px; font-size: 12px; outline: none; }
+  .out { margin-top: 8px; font-size: 12px; color: var(--green); background: var(--surface); border: 1px solid var(--line); padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; display: none; }
+  .out.err { color: var(--red); }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--toast-bg); color: var(--toast-fg); border: 1px solid var(--line); padding: 9px 18px; border-radius: 99px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: none; z-index: 60; }
+  .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .logout-btn { width: 100%; padding: 7px 10px; font-size: 12px; display: none; }
+  .overlay { position: fixed; inset: 0; background: var(--overlay); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .login-box { width: 100%; max-width: 340px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: 0 12px 40px rgba(0,0,0,.14); }
+  .login-box h2 { margin: 0 0 6px; font-size: 17px; color: var(--heading); }
+  .login-box p { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+  .login-box input { width: 100%; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 9px; padding: 10px 12px; font-size: 14px; outline: none; margin-bottom: 10px; }
+  .login-box input:focus { border-color: var(--green); background: var(--card); }
+  .login-box button { width: 100%; padding: 10px; }
+  .login-err { color: var(--red); font-size: 12px; margin-top: 8px; min-height: 16px; }
+  @media (max-width: 760px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; padding: 10px 12px; border-right: none; border-bottom: 1px solid var(--line); gap: 6px; overflow-x: auto; }
+    .brand { padding: 0 10px 0 4px; border-bottom: none; margin-bottom: 0; border-right: 1px solid var(--line); white-space: nowrap; }
+    .brand-sub { display: none; }
+    .nav-btn { width: auto; white-space: nowrap; padding: 7px 12px; }
+    .sidebar-spacer { display: none; }
+    .theme-btn { width: auto; margin-bottom: 0; padding: 7px 10px; white-space: nowrap; }
+    .logout-btn { width: auto; }
+    .main { padding: 18px 14px 48px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand" style="display:flex;align-items:center;gap:10px;">
+      <img src="/admin/img/icon.png" alt="EmbyX" style="width:30px;height:30px;object-fit:contain;flex-shrink:0;pointer-events:none;" />
+      <div style="min-width:0;">
+        <div class="brand-title" style="line-height:1.2;">工作台</div>
+        <div class="brand-sub" style="margin-top:2px;">EmbyX Studio</div>
+      </div>
+    </div>
+    <button id="navLibrary" class="nav-btn active" onclick="switchTab('library')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>
+      <span>虚拟库</span>
+    </button>
+    <button id="navMetadata" class="nav-btn" onclick="switchTab('metadata')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></svg>
+      <span>元数据</span>
+    </button>
+    <button id="navSettings" class="nav-btn" onclick="switchTab('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>设置</span>
+    </button>
+    <button id="navAbout" class="nav-btn" onclick="switchTab('about')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+      <span>关于</span>
+    </button>
+    <div class="sidebar-spacer"></div>
+    <button id="themeToggleBtn" class="theme-btn" type="button" onclick="toggleTheme()" title="切换明暗主题">
+      <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      <span id="themeLabel">浅色模式</span>
+    </button>
+    <button id="logoutBtn" class="sec logout-btn" onclick="adminLogout()">退出登录</button>
+  </aside>
+
+  <main class="main">
+  <div class="wrap">
+  <div id="pageHeader" class="head-row" style="margin-bottom:14px;flex-direction:column;align-items:flex-start;gap:4px;">
+    <h1 id="pageTitle">虚拟库</h1>
+    <p id="pageDesc" class="meta" style="margin:0;">把在线插件源映射为 EmbyX 虚拟库</p>
+  </div>
+
+  <div id="tabLibrary">
+  <div class="sub">
+    <div class="info-line">
+      <span>虚拟服务器：</span>
+      <code id="entryUrl"></code>
+      <button class="copy-btn" onclick="copyText('entryUrl', this)" title="复制虚拟库地址" aria-label="复制虚拟库地址">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+      </button>
+    </div>
+    <div class="info-line">
+      <span>Server ID：</span>
+      <code id="serverIdText">-</code>
+      <button class="copy-btn" onclick="copyText('serverIdText', this)" title="复制 Server ID" aria-label="复制 Server ID">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>1. 登录信息</h2>
+    <p class="card-desc">在 EmbyX 输入虚拟库地址和账号登录</p>
+    <div class="row">
+      <input id="serverNameInput" type="text" placeholder="服务器名称（默认 EmbyX Gateway）" />
+      <input id="userInput" type="text" placeholder="用户名（必填）" />
+      <input id="passInput" type="text" placeholder="密码（留空表示无密码）" />
+      <button onclick="saveAuth()">保存</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. 导入插件</h2>
+    <p class="card-desc">兼容 Hentai Park 部分视频和图片在线源</p>
+    <div style="margin-bottom:8px;">
+      <textarea id="urlInput" rows="3" placeholder="每行一个 .js 直链，或粘贴 plugin.json 订阅链接"></textarea>
+    </div>
+    <div class="row" style="align-items:center;justify-content:space-between;">
+      <input id="fileInput" type="file" accept=".js,.json" onchange="importFile(this)" style="font-size:12px;color:var(--muted);flex:1;min-width:160px;" />
+      <button id="importBtn" onclick="importUrl()">保存</button>
+    </div>
+    <div id="importOut" class="out"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+      <h2 style="margin:0;">3. 插件管理</h2>
+      <button id="updateAllBtn" class="sec" style="padding:5px 10px;font-size:12px;" onclick="updateAllPlugins()">检查更新</button>
+    </div>
+    <p class="card-desc">启用后自动映射为 EmbyX 媒体库</p>
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <label class="chk-label">
+          <input id="selectAllChk" class="chk" type="checkbox" onchange="toggleSelectAll(this.checked)" />
+          <span id="selectCount">全选 (0/0)</span>
+        </label>
+        <button class="sec batch-btn" onclick="batchToggle(true)" disabled>启用</button>
+        <button class="sec batch-btn" onclick="batchToggle(false)" disabled>停用</button>
+        <button class="danger batch-btn" onclick="batchRemove()" disabled>移除</button>
+      </div>
+      <div class="toolbar-group">
+        <button id="testAllBtn" onclick="testAll()">一键测活</button>
+        <button class="sec" onclick="disableFailed()">停用失效源</button>
+        <button class="sec" onclick="clearCache()">清理缓存</button>
+      </div>
+    </div>
+    <div id="pluginList" class="list"></div>
+  </div>
+  </div>
+
+  <div id="tabMetadata" style="display:none;">
+    <div class="sub">
+      <div class="info-line">
+        <span>目标服务器：</span>
+        <code id="metaEmbyUrl">-</code>
+        <button class="copy-btn" onclick="copyText('metaEmbyUrl', this)" title="复制目标服务器地址" aria-label="复制目标服务器地址">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        </button>
+      </div>
+      <div class="info-line">
+        <span>Server ID：</span>
+        <code id="metaEmbyServerId">-</code>
+        <button class="copy-btn" onclick="copyText('metaEmbyServerId', this)" title="复制目标 Server ID" aria-label="复制目标 Server ID">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. 登录 Emby / Jellyfin / OpenList</h2>
+      <p class="card-desc">请填写真实的服务器信息，这不是虚拟库</p>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="aiEmbyUrl" type="text" placeholder="服务器地址" />
+        <input id="aiEmbyUser" type="text" placeholder="用户名" />
+        <input id="aiEmbyPass" type="password" placeholder="密码（可留空）" style="flex:1;min-width:140px;" />
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;">
+        <span id="metaLoginStatus" class="meta" style="margin:0;">未登录</span>
+        <div class="toolbar-group">
+          <button class="sec" type="button" onclick="metaEmbyLogout()">退出</button>
+          <button id="metaLoginBtn" type="button" onclick="metaEmbyLogin()">登录</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. AI 视觉整理</h2>
+      <p class="card-desc">读取照片内容生成描述与标签（Emby / Jellyfin 写回 API，OpenList 写入目录 embyx-meta.json）</p>
+      <div class="row" style="margin-bottom:8px;align-items:center;">
+        <select id="aiLibrarySelect" class="feed-sel" style="flex:1;min-width:180px;padding:9px 11px;font-size:13px;" disabled>
+          <option value="">请先登录 Emby / Jellyfin / OpenList</option>
+        </select>
+        <select id="aiModelSelect" class="feed-sel" style="flex:1;min-width:180px;padding:9px 11px;font-size:13px;" disabled>
+          <option value="">请先配置 AI 模型</option>
+        </select>
+        <label class="chk-label"><input id="aiOnlyEmpty" class="chk" type="checkbox" checked /><span>仅处理空描述</span></label>
+      </div>
+      <div style="margin-bottom:8px;">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="meta" style="margin:0;">自定义提示词</span>
+          <div class="toolbar-group">
+            <button class="sec" type="button" style="padding:4px 9px;font-size:12px;" onclick="fillAiPrompt('simple')">简洁描述</button>
+            <button class="sec" type="button" style="padding:4px 9px;font-size:12px;" onclick="fillAiPrompt('poetic')">诗意古风</button>
+            <button class="sec" type="button" style="padding:4px 9px;font-size:12px;" onclick="fillAiPrompt('minimal')">极简标签</button>
+          </div>
+        </div>
+        <textarea id="aiPrompt" rows="2" placeholder="留空使用默认：一句描述 + 3~5 个标签"></textarea>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;">
+        <span class="meta" style="margin:0;">⚠️ 个人照片发往云端前请注意隐私</span>
+        <div class="toolbar-group">
+          <button class="sec" type="button" onclick="switchTab('settings')">前往设置</button>
+          <button type="button" onclick="toast('待后续接入扫描任务')">运行</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. 社交主页刮削</h2>
+      <p class="card-desc">按文件夹名称匹配博主主页，下载头像与简介写入合集 NFO</p>
+      <div class="row" style="justify-content:space-between;align-items:center;">
+        <span class="meta" style="margin:0;">🚀 可搭配 Nasave-dl (纳存下载) ，直接批量下载博主内容和元数据</span>
+        <span class="tag warn">规划中</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="tabSettings" style="display:none;">
+    <div class="card">
+      <h2>1. 视觉 AI 模型</h2>
+      <p class="card-desc">支持 OpenAI 兼容 API 或本地 Ollama 视觉模型；个人照片发往云端前请注意隐私</p>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="aiBaseUrl" type="text" placeholder="Base URL，例如 https://api.openai.com/v1" />
+        <input id="aiApiKey" type="text" placeholder="API Key（本地 Ollama 可留空）" />
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <label class="chk-label"><input id="aiUseProxy" class="chk" type="checkbox" /><span>使用代理（模型访问请求和上传照片）</span></label>
+        <div class="toolbar-group">
+          <button id="aiFetchModelsBtn" class="sec" type="button" onclick="fetchAiModels()">读取模型</button>
+          <button type="button" onclick="saveAiConfig()">保存</button>
+        </div>
+      </div>
+      <div id="aiModelsWrap" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);">
+        <div class="meta" style="margin:0 0 8px;">勾选需要用于图像识别的模型（会出现在「元数据」的模型下拉框中）：</div>
+        <div id="aiModelsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;max-height:190px;overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. 网络代理</h2>
+      <p class="card-desc">支持 HTTP / HTTPS 代理，留空直连</p>
+      <div class="row">
+        <input id="proxyInput" type="text" placeholder="例如 http://127.0.0.1:7897" />
+        <button onclick="saveProxy()">保存</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. 全局 Cookie 与浏览器伪装</h2>
+      <p class="card-desc">模拟浏览器会话，按域名自动匹配</p>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="browserUaInput" type="text" placeholder="全局 User-Agent（留空使用默认，过盾时须与浏览器一致）" />
+      </div>
+      <div style="margin-bottom:8px;">
+        <textarea id="browserCookiesInput" rows="3" placeholder="missav.ai: cf_clearance=...&#10;jable.tv: cf_clearance=..."></textarea>
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <button onclick="saveBrowserConfig()">保存</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. 运行日志</h2>
+      <p class="card-desc">保留最近 300 条工作台运行与请求异常记录</p>
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button onclick="loadLogs()">刷新</button>
+          <label class="chk-label"><input id="logErrOnly" class="chk" type="checkbox" onchange="renderLogs()" /><span>仅看错误</span></label>
+          <label class="chk-label"><input id="logAuto" class="chk" type="checkbox" onchange="toggleAutoLogs(this.checked)" /><span>自动刷新</span></label>
+        </div>
+        <div class="toolbar-group">
+          <button class="sec" onclick="clearLogs()">清空日志</button>
+        </div>
+      </div>
+      <div id="logBox" class="log-box">暂无日志</div>
+    </div>
+  </div>
+
+  <div id="tabAbout" style="display:none;">
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <img src="/admin/img/icon.png" alt="EmbyX" style="width:48px;height:48px;object-fit:contain;flex-shrink:0;pointer-events:none;" />
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:22px;font-weight:700;color:var(--heading);letter-spacing:-0.01em;">EmbyX 工作台</span>
+            <span class="badge">v0.1.0</span>
+          </div>
+          <div class="meta" style="margin-top:4px;">藏尽世间美，光影皆留情。</div>
+        </div>
+      </div>
+      <p style="font-size:13px;line-height:1.7;color:var(--fg);margin:14px 0 12px;">
+        👋 Hi～我叫 <a href="https://juneix.github.io" target="_blank" style="color:var(--green);text-decoration:none;font-weight:600;">@谢週五</a>，<b>EmbyX 工作台</b>是专为 EmbyX 设计的助手工作台，负责在线插件虚拟库映射、AI 视觉元数据整理，以及标准 NFO /  自定义 JSON 元数据管理等配套服务。
+      </p>
+      <div style="font-size:12px;color:var(--warn);background:var(--warn-soft);border:1px solid var(--warn-border);border-radius:9px;padding:9px 12px;">
+        所有配置与凭据仅保存在本地容器，开源免费。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🚀 交流与支持</h2>
+      <p class="card-desc">欢迎转发分享本项目，关注社媒动态、加群催更互动！</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;">
+        <a href="https://space.bilibili.com/765334" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:6px;height:42px;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;color:#fb7299;background:rgba(251,114,153,.12);border:1px solid rgba(251,114,153,.28);">
+          <img src="/admin/img/bilibili.svg" alt="Bilibili" style="width:14px;height:14px;" />B 站 · 教程
+        </a>
+        <a href="https://xhslink.com/m/7JytoZm2Rpl" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:6px;height:42px;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;color:#ff2442;background:rgba(255,36,66,.12);border:1px solid rgba(255,36,66,.26);">
+          <img src="/admin/img/xiaohongshu.svg" alt="Xiaohongshu" style="width:14px;height:14px;" />小红书 · 攻略
+        </a>
+        <a href="https://qm.qq.com/q/KhRMpYLnGi" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:6px;height:42px;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;color:#12b7f5;background:rgba(18,183,245,.12);border:1px solid rgba(18,183,245,.28);">
+          <img src="/admin/img/qq.svg" alt="QQ" style="width:14px;height:14px;" />QQ 群 · 催更
+        </a>
+        <a href="https://github.com/juneix/EmbyX/blob/main/README_zh.md" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:6px;height:42px;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;color:var(--fg);background:var(--surface);border:1px solid var(--line-strong);">
+          <img src="/admin/img/github.svg" alt="GitHub" class="theme-icon-gh" style="width:14px;height:14px;" />GitHub · 加星
+        </a>
+      </div>
+    </div>
+
+    <div class="card" style="text-align:center;">
+      <p class="meta" style="margin:0 0 16px;font-weight:500;">☕ 打赏鼓励，支持我开发更多有趣应用～</p>
+      <div style="display:flex;justify-content:center;gap:24px;flex-wrap:wrap;">
+        <a href="weixin://profile/gh_86f7c0a73738" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;width:160px;">
+          <img src="/admin/img/wechat.webp" alt="微信" style="width:100%;aspect-ratio:1/1;border-radius:12px;object-fit:cover;border:1px solid var(--line);" />
+          <span class="meta" style="margin:0;">微信</span>
+        </a>
+        <a href="https://qr.alipay.com/fkx15248wilbz2ddz96og40" target="_blank" rel="noopener noreferrer" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;width:160px;">
+          <img src="/admin/img/alipay.webp" alt="支付宝" style="width:100%;aspect-ratio:1/1;border-radius:12px;object-fit:cover;border:1px solid var(--line);" />
+          <span class="meta" style="margin:0;">支付宝</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🧩 发现更多</h2>
+      <p class="card-desc">下载 Android 客户端，或前往荣誉殿堂查看赞赏名单。</p>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:400px;margin:0 auto;">
+        <a href="https://github.com/juneix/EmbyX/releases" target="_blank" style="display:block;border-radius:12px;overflow:hidden;">
+          <img src="/admin/img/badge-apk.svg" alt="下载 Android 端 EmbyX 客户端" style="width:100%;height:auto;display:block;" />
+        </a>
+        <a href="https://5nav.eu.org/thanks/" target="_blank" style="display:block;border-radius:12px;overflow:hidden;">
+          <img src="/admin/img/badge-thanks.svg" alt="头号玩家与赞赏墙 荣誉殿堂" style="width:100%;height:auto;display:block;" />
+        </a>
+      </div>
+      <div class="meta" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);text-align:center;line-height:1.7;">
+        <div>Made with ❤️ by <a href="https://juneix.github.io" target="_blank" style="color:var(--green);text-decoration:none;">谢週五</a></div>
+        <div>© 2026 保留所有权利</div>
+      </div>
+    </div>
+  </div>
+  </div>
+  </main>
+</div>
+<div id="loginOverlay" class="overlay">
+  <form class="login-box" onsubmit="adminLogin(event)">
+    <h2>管理后台验证</h2>
+    <p>请输入环境变量 ADMIN_PASSWORD 设置的访问密码</p>
+    <input id="adminPassInput" type="password" placeholder="访问密码" autocomplete="current-password" />
+    <button type="submit">进入后台</button>
+    <div id="loginErr" class="login-err"></div>
+  </form>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const ICON_SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
+const ICON_MOON = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+
+function applyTheme(theme) {
+  const t = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  const label = document.getElementById('themeLabel');
+  const icon = document.getElementById('themeIcon');
+  if (label) label.textContent = t === 'dark' ? '深色模式' : '浅色模式';
+  if (icon) icon.innerHTML = t === 'dark' ? ICON_MOON : ICON_SUN;
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('embyx_studio_theme', next);
+  applyTheme(next);
+}
+
+applyTheme(localStorage.getItem('embyx_studio_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+
+document.getElementById('entryUrl').textContent = location.origin;
+
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+async function copyText(elId, btn) {
+  const text = (document.getElementById(elId)?.textContent || '').trim();
+  if (!text || text === '-') return;
+  let ok = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch {}
+  if (!ok) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    try { ok = document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  if (!ok) return toast('复制失败，请长按手动复制');
+  btn.innerHTML = ICON_CHECK;
+  btn.classList.add('copied');
+  clearTimeout(btn._ct);
+  btn._ct = setTimeout(() => {
+    btn.innerHTML = ICON_COPY;
+    btn.classList.remove('copied');
+  }, 1800);
+  toast('已复制');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.style.display = 'none', 2600);
+}
+
+let currentPlugins = [];
+const selectedKeys = new Set();
+
+function updateSelectionUI() {
+  const total = currentPlugins.length;
+  const count = selectedKeys.size;
+  const allChk = document.getElementById('selectAllChk');
+  allChk.checked = total > 0 && count === total;
+  allChk.indeterminate = count > 0 && count < total;
+  document.getElementById('selectCount').textContent = `全选 (${count}/${total})`;
+  document.querySelectorAll('.batch-btn').forEach((btn) => { btn.disabled = count === 0; });
+}
+
+function toggleSelectAll(checked) {
+  selectedKeys.clear();
+  if (checked) currentPlugins.forEach((p) => selectedKeys.add(p.key));
+  document.querySelectorAll('.pl-chk').forEach((el) => { el.checked = checked; });
+  updateSelectionUI();
+}
+
+function toggleSelectOne(key, checked) {
+  if (checked) selectedKeys.add(key);
+  else selectedKeys.delete(key);
+  updateSelectionUI();
+}
+
+function renderTestBadge(t) {
+  if (!t) return '';
+  if (t.status === 'ok') return `<span class="tag ok">可播</span>`;
+  if (t.status === 'partial') return `<span class="tag warn">仅列表</span>`;
+  return `<span class="tag err">失效</span>`;
+}
+
+async function adminLogin(e) {
+  e.preventDefault();
+  const password = document.getElementById('adminPassInput').value;
+  const errEl = document.getElementById('loginErr');
+  errEl.textContent = '';
+  const r = await fetch('/admin/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    errEl.textContent = d.error || '密码错误';
+    return;
+  }
+  document.getElementById('adminPassInput').value = '';
+  document.getElementById('loginOverlay').style.display = 'none';
+  refresh();
+}
+
+async function adminLogout() {
+  await fetch('/admin/api/logout', { method: 'POST' });
+  document.getElementById('logoutBtn').style.display = 'none';
+  document.getElementById('loginOverlay').style.display = 'flex';
+  document.getElementById('adminPassInput').focus();
+}
+
+async function refresh() {
+  const res = await fetch('/admin/api/status');
+  if (res.status === 401) {
+    document.getElementById('loginOverlay').style.display = 'flex';
+    document.getElementById('adminPassInput').focus();
+    return;
+  }
+  const data = await res.json();
+  document.getElementById('loginOverlay').style.display = 'none';
+  document.getElementById('logoutBtn').style.display = data.adminAuthEnabled ? 'inline-block' : 'none';
+  document.getElementById('serverIdText').textContent = data.serverId || '-';
+  document.getElementById('serverNameInput').value = data.serverName || 'EmbyX Gateway';
+  document.getElementById('proxyInput').value = data.proxy || '';
+  if (data.browser) {
+    document.getElementById('browserUaInput').value = data.browser.userAgent || '';
+    document.getElementById('browserCookiesInput').value = data.browser.cookiesText || '';
+  }
+  applyMetaState(data.meta);
+  applyAiConfig(data.ai);
+  if (data.auth) {
+    document.getElementById('userInput').value = data.auth.username || '';
+    document.getElementById('passInput').value = data.auth.password || '';
+  }
+  currentPlugins = data.plugins || [];
+  const validKeys = new Set(currentPlugins.map((p) => p.key));
+  for (const k of [...selectedKeys]) {
+    if (!validKeys.has(k)) selectedKeys.delete(k);
+  }
+  const list = document.getElementById('pluginList');
+  if (!currentPlugins.length) {
+    list.innerHTML = '<div class="meta">暂无插件</div>';
+    updateSelectionUI();
+    return;
+  }
+  list.innerHTML = currentPlugins.map(p => `
+    <div class="item">
+      <div class="item-top">
+        <div class="item-left">
+          <input class="chk pl-chk" type="checkbox" ${selectedKeys.has(p.key) ? 'checked' : ''} onchange="toggleSelectOne('${p.key}', this.checked)" />
+          <div class="item-title">${p.name} <span class="meta">(${p.key} · v${p.version})</span></div>
+        </div>
+        <div class="item-badges">
+          ${renderTestBadge(p.test)}
+          <button class="pill ${p.useProxy ? 'proxy' : 'direct'}" onclick="toggleProxy('${p.key}', ${!p.useProxy})" title="点击切换直连 / 代理">${p.useProxy ? '代理' : '直连'}</button>
+          <span class="tag ${p.enabled ? 'ok' : ''}">${p.enabled ? '已启用' : '已停用'}</span>
+        </div>
+      </div>
+      <div class="meta">${p.description || ''}</div>
+      <div class="meta" style="margin-top:6px;">
+        <span class="tag">type: ${p.type}</span>
+        <span class="tag">category: ${p.category}</span>
+        <span class="tag ${p.networkMode === 'browser' ? 'warn' : ''}">network: ${p.networkMode}</span>
+      </div>
+      <div class="actions">
+        <button class="sec" onclick="toggle('${p.key}', ${!p.enabled})">${p.enabled ? '停用' : '启用'}</button>
+        <button class="sec" onclick="testPlugin('${p.key}')">测活</button>
+        ${(p.feeds && p.feeds.length > 1) ? `<select class="feed-sel" onchange="changeFeed('${p.key}', this.value)" title="数据源栏目">${p.feeds.map(f => `<option value="${f.key}" ${f.key === p.activeFeed ? 'selected' : ''}>栏目：${f.label || f.key}</option>`).join('')}</select>` : ''}
+        <button class="danger" onclick="delPlugin('${p.key}')">移除</button>
+      </div>
+      <div id="out_${p.key}" class="out ${p.test?.status === 'fail' ? 'err' : ''}" style="${p.test ? 'display:block' : ''}">${p.test ? (p.test.status === 'ok' ? '✅ 可播：' : p.test.status === 'partial' ? '⚠️ 仅列表：' : '❌ 失效：') + p.test.message : ''}</div>
+    </div>
+  `).join('');
+  updateSelectionUI();
+}
+
+async function saveAuth() {
+  const serverName = document.getElementById('serverNameInput').value.trim() || 'EmbyX Gateway';
+  const username = document.getElementById('userInput').value.trim();
+  const password = document.getElementById('passInput').value;
+  if (!username) return toast('用户名不能为空');
+  const r = await fetch('/admin/api/auth', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ serverName, username, password }) });
+  const d = await r.json();
+  if (!r.ok) return toast('错误：' + (d.error || '保存失败'));
+  toast('服务器与账号配置已保存');
+  refresh();
+}
+
+async function saveProxy() {
+  const proxy = document.getElementById('proxyInput').value.trim();
+  const r = await fetch('/admin/api/proxy', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ proxy }) });
+  if (r.ok) toast('代理配置已保存');
+}
+
+async function importUrl() {
+  const text = document.getElementById('urlInput').value.trim();
+  if (!text) return toast('请先输入插件 URL 或 JSON');
+  const btn = document.getElementById('importBtn');
+  const out = document.getElementById('importOut');
+  out.style.display = 'none';
+  btn.disabled = true; btn.textContent = '导入中...';
+  try {
+    const r = await fetch('/admin/api/plugins/batch-import', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ text }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '导入失败');
+    document.getElementById('urlInput').value = '';
+    const msg = d.failed > 0 ? `成功 ${d.success} 条，失败 ${d.failed} 条` : `已导入 ${d.success} 条插件`;
+    toast(msg);
+    if (d.failed > 0) {
+      out.className = 'out err';
+      out.style.display = 'block';
+      out.textContent = d.results.filter((x) => !x.ok).map((x) => `✖ ${x.url}\n  ${x.error}`).join('\n');
+    }
+    refresh();
+  } catch (e) {
+    toast('错误：' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '保存';
+  }
+}
+
+async function importFile(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const code = await file.text();
+  const isJson = /\.json$/i.test(file.name) || code.trim().startsWith('{') || code.trim().startsWith('[');
+  const endpoint = isJson ? '/admin/api/plugins/batch-import' : '/admin/api/plugins/import';
+  const payload = isJson ? { text: code } : { code, filename: file.name };
+  const r = await fetch(endpoint, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const d = await r.json();
+  input.value = '';
+  if (!r.ok) return toast('错误：' + (d.error || '导入失败'));
+  toast(isJson ? `已导入 ${d.success} 条插件` : ('已导入：' + d.plugin.name));
+  refresh();
+}
+
+async function toggle(key, enabled) {
+  await fetch(`/admin/api/plugins/${key}/toggle`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ enabled }) });
+  refresh();
+}
+
+async function toggleProxy(key, useProxy) {
+  const r = await fetch(`/admin/api/plugins/${key}/proxy`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ useProxy }) });
+  if (r.ok) toast(useProxy ? '已切换为代理' : '已切换为直连');
+  refresh();
+}
+
+async function saveBrowserConfig() {
+  const userAgent = document.getElementById('browserUaInput').value.trim();
+  const cookiesText = document.getElementById('browserCookiesInput').value.trim();
+  const r = await fetch('/admin/api/browser', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ userAgent, cookiesText }),
+  });
+  if (r.ok) toast(cookiesText ? '全局 Cookie / UA 已保存' : '全局 Cookie 已清空');
+}
+
+async function changeFeed(key, feedKey) {
+  const r = await fetch(`/admin/api/plugins/${key}/feed`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ feedKey }) });
+  if (r.ok) toast('已切换栏目');
+  refresh();
+}
+
+async function delPlugin(key) {
+  await fetch(`/admin/api/plugins/${key}`, { method: 'DELETE' });
+  toast('已移除');
+  refresh();
+}
+
+async function testPlugin(key, silent = false) {
+  const out = document.getElementById('out_' + key);
+  if (out) {
+    out.style.display = 'block';
+    out.className = 'out';
+    out.textContent = '正在测试列表抓取与视频流解析...';
+  }
+  try {
+    const r = await fetch(`/admin/api/plugins/${key}/test`, { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '测试失败');
+    if (out) {
+      out.className = d.status === 'ok' ? 'out' : 'out err';
+      out.textContent = `${d.status === 'ok' ? '✅' : '⚠️'} 抓取 ${d.count} 条｜${d.message}\n示例：${(d.sampleTitles || []).join(' | ')}`;
+    }
+    if (!silent) refresh();
+    return d.status;
+  } catch (e) {
+    if (out) {
+      out.className = 'out err';
+      out.textContent = '❌ ' + e.message;
+    }
+    if (!silent) refresh();
+    return 'fail';
+  }
+}
+
+async function testAll() {
+  if (!currentPlugins.length) return toast('暂无插件');
+  const btn = document.getElementById('testAllBtn');
+  btn.disabled = true;
+  const total = currentPlugins.length;
+  let done = 0, ok = 0;
+  const queue = currentPlugins.map((p) => p.key);
+  btn.textContent = `测活中 0/${total}...`;
+  const worker = async () => {
+    while (queue.length) {
+      const key = queue.shift();
+      const status = await testPlugin(key, true);
+      if (status === 'ok') ok++;
+      done++;
+      btn.textContent = `测活中 ${done}/${total}...`;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, total) }, worker));
+  btn.disabled = false;
+  btn.textContent = '一键测活';
+  await refresh();
+  toast(`测活完成：${ok}/${total} 个可播`);
+}
+
+async function disableFailed() {
+  const tested = currentPlugins.filter((p) => p.test);
+  if (!tested.length) return toast('请先点击「一键测活」检测站点状态');
+  const badKeys = tested.filter((p) => p.test.status !== 'ok' && p.enabled).map((p) => p.key);
+  if (!badKeys.length) return toast('没有需要停用的失效源');
+  const r = await fetch('/admin/api/plugins/batch-toggle', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ keys: badKeys, enabled: false }),
+  });
+  if (r.ok) {
+    toast(`已停用 ${badKeys.length} 个失效源`);
+    refresh();
+  }
+}
+
+async function updateAllPlugins() {
+  const btn = document.getElementById('updateAllBtn');
+  btn.disabled = true; btn.textContent = '检查中...';
+  try {
+    const r = await fetch('/admin/api/plugins/update-all', { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '检查更新失败');
+    const msg = d.updated > 0
+      ? `已更新 ${d.updated} 个插件` + (d.failed ? `，失败 ${d.failed} 个` : '')
+      : (d.failed ? `无更新，${d.failed} 个拉取失败` : '全部已是最新版本');
+    toast(msg);
+    refresh();
+  } catch (e) {
+    toast('错误：' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '检查更新';
+  }
+}
+
+async function clearCache() {
+  const r = await fetch('/admin/api/cache/clear', { method: 'POST' });
+  if (r.ok) {
+    toast('缓存已清理');
+    refresh();
+  }
+}
+
+async function batchToggle(enabled) {
+  const keys = [...selectedKeys];
+  if (!keys.length) return;
+  const r = await fetch('/admin/api/plugins/batch-toggle', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ keys, enabled }),
+  });
+  if (r.ok) {
+    toast(`已${enabled ? '启用' : '停用'} ${keys.length} 个插件`);
+    refresh();
+  }
+}
+
+async function batchRemove() {
+  const keys = [...selectedKeys];
+  if (!keys.length) return;
+  if (!confirm(`确定移除已选的 ${keys.length} 个插件吗？`)) return;
+  const r = await fetch('/admin/api/plugins/batch-remove', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ keys }),
+  });
+  if (r.ok) {
+    selectedKeys.clear();
+    toast(`已移除 ${keys.length} 个插件`);
+    refresh();
+  }
+}
+
+let cachedLogs = [];
+let logTimer = null;
+
+function switchTab(tab) {
+  const map = {
+    library: { panel: 'tabLibrary', nav: 'navLibrary', title: '虚拟库', desc: '把在线插件源映射为 EmbyX 虚拟库' },
+    metadata: { panel: 'tabMetadata', nav: 'navMetadata', title: '元数据', desc: '给文件夹补充元数据，相框模式增加照片描述' },
+    settings: { panel: 'tabSettings', nav: 'navSettings', title: '设置', desc: '配置视觉模型、网络代理、Cookie 与运行日志' },
+    about: { panel: 'tabAbout', nav: 'navAbout', title: '关于', desc: '项目信息、使用教程与交流渠道' },
+  };
+  const current = map[tab] ? tab : 'library';
+  Object.entries(map).forEach(([key, cfg]) => {
+    const active = key === current;
+    document.getElementById(cfg.panel).style.display = active ? '' : 'none';
+    document.getElementById(cfg.nav).classList.toggle('active', active);
+  });
+  const pageHeader = document.getElementById('pageHeader');
+  if (pageHeader) pageHeader.style.display = current === 'about' ? 'none' : 'flex';
+  document.getElementById('pageTitle').textContent = map[current].title;
+  document.getElementById('pageDesc').textContent = map[current].desc;
+  if (current === 'settings') loadLogs();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderLogs() {
+  const errOnly = document.getElementById('logErrOnly')?.checked;
+  const rows = errOnly ? cachedLogs.filter((x) => x.level === 'error') : cachedLogs;
+  const box = document.getElementById('logBox');
+  if (!rows.length) { box.innerHTML = '<div class="meta">暂无日志</div>'; return; }
+  box.innerHTML = rows.map((x) => {
+    const t = x.ts ? x.ts.slice(11, 19) : '';
+    return `<div class="log-row"><span class="log-ts">${t}</span><span class="log-lv ${x.level}">[${escapeHtml(x.tag)}]</span> ${escapeHtml(x.msg)}</div>`;
+  }).join('');
+}
+
+async function loadLogs() {
+  const r = await fetch('/admin/api/logs');
+  if (!r.ok) return;
+  const d = await r.json();
+  cachedLogs = d.logs || [];
+  renderLogs();
+}
+
+function toggleAutoLogs(on) {
+  clearInterval(logTimer);
+  if (on) logTimer = setInterval(() => { if (document.getElementById('tabSettings').style.display !== 'none') loadLogs(); }, 3000);
+}
+
+async function clearLogs() {
+  await fetch('/admin/api/logs/clear', { method: 'POST' });
+  cachedLogs = [];
+  renderLogs();
+  toast('日志已清空');
+}
+
+function applyMetaState(meta) {
+  const urlEl = document.getElementById('metaEmbyUrl');
+  const idEl = document.getElementById('metaEmbyServerId');
+  const statusEl = document.getElementById('metaLoginStatus');
+  const sel = document.getElementById('aiLibrarySelect');
+  if (!meta || !meta.server) {
+    urlEl.textContent = '-';
+    idEl.textContent = '-';
+    statusEl.textContent = '未登录';
+    sel.innerHTML = '<option value="">请先登录 Emby / Jellyfin / OpenList</option>';
+    sel.disabled = true;
+    return;
+  }
+  urlEl.textContent = meta.server;
+  idEl.textContent = meta.serverId || '-';
+  document.getElementById('aiEmbyUrl').value = meta.server;
+  document.getElementById('aiEmbyUser').value = meta.username || '';
+  const typeLabel = meta.serverType === 'openlist' ? 'OpenList' : (meta.isJellyfin ? 'Jellyfin' : 'Emby');
+  statusEl.textContent = `已登录：${meta.username || '-'}（${typeLabel} · ${(meta.libraries || []).length} 个目录/媒体库）`;
+  const libs = meta.libraries || [];
+  if (libs.length) {
+    sel.innerHTML = libs.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join('');
+    sel.disabled = false;
+  } else {
+    sel.innerHTML = '<option value="">未读取到媒体库</option>';
+    sel.disabled = true;
+  }
+}
+
+let aiAvailableModels = [];
+let aiSelectedModels = new Set();
+
+function renderAiModelsList() {
+  const box = document.getElementById('aiModelsList');
+  if (!box) return;
+  const list = Array.from(new Set([...aiSelectedModels, ...aiAvailableModels]));
+  if (!list.length) {
+    box.innerHTML = '<div class="meta" style="margin:0;">尚未读取模型，填写 Base URL 后点击「读取模型」</div>';
+    return;
+  }
+  box.innerHTML = list.map(m => {
+    const checked = aiSelectedModels.has(m) ? 'checked' : '';
+    const safe = escapeHtml(m);
+    return `<label class="chk-label" style="margin:0;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);"><input class="chk" type="checkbox" value="${safe}" ${checked} onchange="toggleAiModel(this.value, this.checked)" /><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${safe}">${safe}</span></label>`;
+  }).join('');
+}
+
+function renderAiModelSelect(activeModel = '') {
+  const sel = document.getElementById('aiModelSelect');
+  if (!sel) return;
+  const chosen = Array.from(aiSelectedModels);
+  if (!chosen.length) {
+    sel.innerHTML = '<option value="">请先配置 AI 模型</option>';
+    sel.disabled = true;
+    return;
+  }
+  sel.innerHTML = chosen.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+  sel.disabled = false;
+  if (activeModel && aiSelectedModels.has(activeModel)) sel.value = activeModel;
+}
+
+function toggleAiModel(model, on) {
+  if (on) aiSelectedModels.add(model);
+  else aiSelectedModels.delete(model);
+  renderAiModelSelect(document.getElementById('aiModelSelect')?.value || '');
+}
+
+async function fetchAiModels() {
+  const baseUrl = document.getElementById('aiBaseUrl').value.trim();
+  const apiKey = document.getElementById('aiApiKey').value.trim();
+  const useProxy = document.getElementById('aiUseProxy').checked;
+  if (!baseUrl) return toast('请先填写 Base URL');
+  const btn = document.getElementById('aiFetchModelsBtn');
+  btn.disabled = true; btn.textContent = '读取中...';
+  try {
+    const r = await fetch('/admin/api/ai/models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseUrl, apiKey, useProxy }),
+    });
+    const d = await r.json();
+    if (!r.ok) return toast(d.error || '读取模型失败');
+    aiAvailableModels = d.models || [];
+    renderAiModelsList();
+    toast(`已读取 ${aiAvailableModels.length} 个模型`);
+  } catch (e) {
+    toast('网络错误：' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '读取模型';
+  }
+}
+
+const AI_PROMPT_PRESETS = {
+  simple: '请用一句简洁自然的中文描述这张照片的画面内容，并给出 3 到 5 个简短中文关键词。严格返回 JSON：{"overview":"...","tags":["..."]}',
+  poetic: '请根据这张照片的意境配一句诗意短句，优先引用应景的古诗词（也可原创一句），并给出 3 到 5 个简短中文标签。严格返回 JSON：{"overview":"...","tags":["..."]}',
+  minimal: '请用不超过 12 个字概括这张照片的核心画面，并给出 3 到 5 个简短中文标签。严格返回 JSON：{"overview":"...","tags":["..."]}',
+};
+
+function fillAiPrompt(key) {
+  const tpl = AI_PROMPT_PRESETS[key];
+  if (!tpl) return;
+  document.getElementById('aiPrompt').value = tpl;
+  toast('已填入预设提示词');
+}
+
+function applyAiConfig(ai) {
+  if (!ai) {
+    renderAiModelsList();
+    renderAiModelSelect();
+    return;
+  }
+  document.getElementById('aiBaseUrl').value = ai.baseUrl || '';
+  document.getElementById('aiApiKey').value = ai.apiKey || '';
+  document.getElementById('aiUseProxy').checked = !!ai.useProxy;
+  document.getElementById('aiPrompt').value = ai.prompt || '';
+  document.getElementById('aiOnlyEmpty').checked = ai.onlyIfEmpty !== false;
+  const savedList = Array.isArray(ai.selectedModels) ? ai.selectedModels : (ai.model ? [ai.model] : []);
+  aiSelectedModels = new Set(savedList);
+  renderAiModelsList();
+  renderAiModelSelect(ai.model || '');
+  const sel = document.getElementById('aiLibrarySelect');
+  if (ai.libraryId && !sel.disabled) sel.value = ai.libraryId;
+}
+
+async function metaEmbyLogin() {
+  const server = document.getElementById('aiEmbyUrl').value.trim();
+  const username = document.getElementById('aiEmbyUser').value.trim();
+  const password = document.getElementById('aiEmbyPass').value;
+  if (!server || !username) return toast('请填写服务器地址和用户名');
+  const btn = document.getElementById('metaLoginBtn');
+  btn.disabled = true; btn.textContent = '登录中...';
+  try {
+    const r = await fetch('/admin/api/meta/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server, username, password }),
+    });
+    const d = await r.json();
+    if (!r.ok) return toast(d.error || '登录失败');
+    document.getElementById('aiEmbyPass').value = '';
+    applyMetaState(d.meta);
+    toast('登录成功，已读取媒体库');
+  } catch (e) {
+    toast('网络错误：' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '登录';
+  }
+}
+
+async function metaEmbyLogout() {
+  await fetch('/admin/api/meta/logout', { method: 'POST' });
+  applyMetaState(null);
+  toast('已清除目标服务器状态');
+}
+
+async function saveAiConfig() {
+  const body = {
+    baseUrl: document.getElementById('aiBaseUrl').value.trim(),
+    apiKey: document.getElementById('aiApiKey').value.trim(),
+    useProxy: document.getElementById('aiUseProxy').checked,
+    selectedModels: Array.from(aiSelectedModels),
+    model: document.getElementById('aiModelSelect').value || '',
+    prompt: document.getElementById('aiPrompt').value.trim(),
+    libraryId: document.getElementById('aiLibrarySelect').value || '',
+    onlyIfEmpty: document.getElementById('aiOnlyEmpty').checked,
+  };
+  const r = await fetch('/admin/api/ai/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (r.ok) toast('视觉模型配置已保存');
+  else toast('保存失败');
+}
+
+refresh();
+</script>
+</body>
+</html>

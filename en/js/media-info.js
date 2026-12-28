@@ -14,6 +14,30 @@
             this.app = app || null;
         }
 
+        _formatDirPath(fullPath, maxUnits = 44) {
+            if (!fullPath || typeof fullPath !== 'string') return { display: '-', full: '' };
+            const normalized = fullPath.replace(/\\/g, '/').replace(/\/+$/, '');
+            const idx = normalized.lastIndexOf('/');
+            const dir = idx > 0 ? normalized.slice(0, idx) : '';
+            if (!dir) return { display: '/', full: '/' };
+            const visualLen = (s) => Array.from(s).reduce((n, ch) => n + (ch.charCodeAt(0) > 0x7f ? 2 : 1), 0);
+            if (visualLen(dir) <= maxUnits) {
+                return { display: dir, full: dir };
+            }
+            const parts = dir.split('/').filter(Boolean);
+            const kept = [];
+            let used = 2;
+            for (let i = parts.length - 1; i >= 0; i--) {
+                const seg = parts[i];
+                const add = visualLen(seg) + (kept.length > 0 ? 1 : 0);
+                if (kept.length >= 2 && used + add > maxUnits) break;
+                kept.unshift(seg);
+                used += add;
+            }
+            const display = kept.length === parts.length ? dir : `~/${kept.join('/')}`;
+            return { display, full: dir };
+        }
+
         async show() {
             if (!this.app) return;
             const app = this.app;
@@ -226,6 +250,8 @@
                 const bitrate = (item.size && duration > 0) ? ((item.size * 8) / duration / 1000000).toFixed(2) + ' Mbps' : 'Unknown';
                 const fileSizeStr = item.size ? (item.size > 1024 * 1024 * 1024 ? (item.size / (1024 * 1024 * 1024)).toFixed(1) + ' GB' : (item.size / (1024 * 1024)).toFixed(1) + ' MB') : 'Unknown';
                 const transcodeState = 'Direct Play';
+                const dirInfo = this._formatDirPath(item.Path || (item._folderPath ? `${item._folderPath}/${item.FileName || ''}` : ''));
+                const esc = (s) => (app.escapeHtml ? app.escapeHtml(s) : String(s));
 
                 app.dom.mediaInfoContent.innerHTML = `
                     <div class="grid grid-cols-3 gap-2 py-2 items-center border-b border-white/10">
@@ -252,9 +278,13 @@
                         <span class="text-white font-medium text-right">File Size</span>
                         <span class="col-span-2 text-white/80 font-mono">${fileSizeStr}</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-2 py-2 items-center">
+                    <div class="grid grid-cols-3 gap-2 py-2 items-center border-b border-white/10">
                         <span class="text-white font-medium text-right">Playback Mode</span>
                         <span class="col-span-2 text-white/80">${transcodeState}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 py-2 items-start">
+                        <span class="text-white font-medium text-right">File Path</span>
+                        <span class="col-span-2 text-white/80 font-mono text-xs line-clamp-2 break-all leading-snug pt-[2.5px]" title="${esc(dirInfo.full)}">${esc(dirInfo.display)}</span>
                     </div>
                 `;
                 return;
@@ -417,6 +447,9 @@
                 transcodeState = app.config.useStatic ? 'Direct Play' : 'Transcoding';
             }
 
+            const dirInfo = this._formatDirPath(src.Path || item.Path || '');
+            const esc = (s) => (app.escapeHtml ? app.escapeHtml(s) : String(s));
+
             app.dom.mediaInfoContent.innerHTML = `
                 <div class="grid grid-cols-3 gap-2 py-2 items-center border-b border-white/10">
                     <span class="text-white font-medium text-right">Resolution</span>
@@ -442,9 +475,13 @@
                     <span class="text-white font-medium text-right">File Size</span>
                     <span class="col-span-2 text-white/80 font-mono">${fileSizeStr}</span>
                 </div>
-                <div class="grid grid-cols-3 gap-2 py-2 items-center">
+                <div class="grid grid-cols-3 gap-2 py-2 items-center border-b border-white/10">
                     <span class="text-white font-medium text-right">Playback Mode</span>
                     <span class="col-span-2 text-white/80">${transcodeState}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 py-2 items-start">
+                    <span class="text-white font-medium text-right">File Path</span>
+                    <span class="col-span-2 text-white/80 font-mono text-xs line-clamp-2 break-all leading-snug pt-[2.5px]" title="${esc(dirInfo.full)}">${esc(dirInfo.display)}</span>
                 </div>
             `;
         }
