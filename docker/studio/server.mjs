@@ -1160,11 +1160,18 @@ const server = http.createServer(async (req, res) => {
       const rawText = String(body.text || '').trim();
       if (!rawText) return sendJson(res, 400, { error: '导入内容不能为空' });
 
+      const ALLOWED_TYPES = new Set(['video', 'gallery', 'photo', 'image']);
+      let skipped = 0;
       const normalizeEntries = (arr) =>
         arr
           .map((item) => {
             if (typeof item === 'string') return { url: item.trim(), enabled: true };
             if (item && typeof item === 'object' && item.url) {
+              const t = item.type == null ? '' : String(item.type).trim().toLowerCase();
+              if (t && !ALLOWED_TYPES.has(t)) {
+                skipped++;
+                return null;
+              }
               return { url: String(item.url).trim(), enabled: item.enabled !== false };
             }
             return null;
@@ -1174,8 +1181,8 @@ const server = http.createServer(async (req, res) => {
       let entries = [];
       if (rawText.startsWith('{') || rawText.startsWith('[')) {
         const parsed = JSON.parse(rawText);
-        const list = Array.isArray(parsed) ? parsed : parsed.plugins;
-        if (!Array.isArray(list)) return sendJson(res, 400, { error: 'JSON 中缺少 plugins 数组' });
+        const list = Array.isArray(parsed) ? parsed : (parsed.plugins || parsed.sources);
+        if (!Array.isArray(list)) return sendJson(res, 400, { error: 'JSON 中缺少 plugins 或 sources 数组' });
         entries = normalizeEntries(list);
       } else {
         const lines = rawText
@@ -1186,8 +1193,8 @@ const server = http.createServer(async (req, res) => {
           const r = await proxyFetch(lines[0], { timeout: 20000 });
           if (!r.ok) return sendJson(res, 400, { error: `订阅拉取失败: HTTP ${r.status}` });
           const parsed = await r.json();
-          const list = Array.isArray(parsed) ? parsed : parsed.plugins;
-          if (!Array.isArray(list)) return sendJson(res, 400, { error: '订阅 JSON 中缺少 plugins 数组' });
+          const list = Array.isArray(parsed) ? parsed : (parsed.plugins || parsed.sources);
+          if (!Array.isArray(list)) return sendJson(res, 400, { error: '订阅 JSON 中缺少 plugins 或 sources 数组' });
           entries = normalizeEntries(list);
         } else {
           entries = normalizeEntries(lines);
@@ -1204,8 +1211,9 @@ const server = http.createServer(async (req, res) => {
           const item = entries[idx];
           try {
             const rec = await importPluginFromUrl(item.url);
-            if (item.enabled === false) togglePlugin(rec.key, false);
-            results[idx] = { url: item.url, ok: true, key: rec.key, name: rec.manifest.name, enabled: item.enabled };
+            // 批量导入默认停用，由用户测活后手动开启
+            togglePlugin(rec.key, false);
+            results[idx] = { url: item.url, ok: true, key: rec.key, name: rec.manifest.name, enabled: false };
           } catch (e) {
             results[idx] = { url: item.url, ok: false, error: e?.message || String(e) };
           }
@@ -1220,6 +1228,7 @@ const server = http.createServer(async (req, res) => {
         total: entries.length,
         success,
         failed: entries.length - success,
+        skipped,
         results,
       });
     }

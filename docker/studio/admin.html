@@ -106,8 +106,12 @@
   button:disabled { opacity: .45; cursor: not-allowed; }
   .list { display: flex; flex-direction: column; gap: 10px; }
   .item { border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; background: var(--surface); }
-  .item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .item-title { font-weight: 600; font-size: 14px; color: var(--heading); }
+  .item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: nowrap; }
+  .item-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .item-badges { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; }
+  .item-title { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 14px; color: var(--heading); min-width: 0; max-width: 100%; }
+  .item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-sub { font-size: 12px; color: var(--fg); margin-top: 3px; font-variant-numeric: tabular-nums; }
   .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--surface-hover); color: var(--muted); margin-right: 4px; font-weight: 500; }
   .tag.warn { background: var(--warn-soft); color: var(--warn); }
@@ -135,6 +139,21 @@
   .feed-sel { background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 5px 8px; font-size: 12px; outline: none; }
   .out { margin-top: 8px; font-size: 12px; color: var(--green); background: var(--surface); border: 1px solid var(--line); padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; display: none; }
   .out.err { color: var(--red); }
+  .btn-ico { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .search-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 12px; }
+  .search-wrap { position: relative; flex: 1; min-width: 180px; }
+  .search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search-input { width: 100%; height: 34px; padding: 0 12px 0 33px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 10px; font-size: 13px; outline: none; transition: border-color .15s, background .15s; box-sizing: border-box; }
+  .search-input:focus { border-color: var(--green); }
+  .filter-sel { height: 34px; padding: 0 10px; border-radius: 10px; font-size: 13px; min-width: 112px; }
+  .test-ico-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; margin-left: 4px; background: transparent; border: none; color: var(--muted); border-radius: 6px; cursor: pointer; vertical-align: middle; transition: color .15s, background .15s; }
+  .test-ico-btn:hover { color: var(--green); background: var(--green-soft); }
+  .pill.on { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+  .pill.off { background: var(--surface-hover); color: var(--muted); border-color: var(--line); }
+  @media (max-width: 640px) {
+    .btn-ico .btn-label { display: none; }
+    .btn-ico { padding: 6px 8px; }
+  }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--toast-bg); color: var(--toast-fg); border: 1px solid var(--line); padding: 9px 18px; border-radius: 99px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: none; z-index: 60; }
   .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .logout-btn { width: 100%; padding: 7px 10px; font-size: 12px; display: none; }
@@ -203,16 +222,9 @@
   <div id="tabLibrary">
   <div class="sub">
     <div class="info-line">
-      <span>虚拟服务器：</span>
-      <code id="entryUrl"></code>
-      <button class="copy-btn" onclick="copyText('entryUrl', this)" title="复制虚拟库地址" aria-label="复制虚拟库地址">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-      </button>
-    </div>
-    <div class="info-line">
-      <span>Server ID：</span>
-      <code id="serverIdText">-</code>
-      <button class="copy-btn" onclick="copyText('serverIdText', this)" title="复制 Server ID" aria-label="复制 Server ID">
+      <span id="entryUrlLabel">虚拟服务器：</span>
+      <code id="entryUrl" ondblclick="toggleServerIdView('entryUrl', 'entryUrlLabel', '虚拟服务器：')" style="cursor:pointer;" title="双击切换 Server ID"></code>
+      <button class="copy-btn" onclick="copyText('entryUrl', this)" title="复制" aria-label="复制">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
       </button>
     </div>
@@ -230,9 +242,9 @@
 
   <div class="card">
     <h2>2. 导入插件</h2>
-    <p class="card-desc">兼容 Hentai Park 部分视频和图片在线源</p>
+    <p class="card-desc">兼容 <a href="https://github.com/twobirdsfly/Hentai-Park" target="_blank" rel="noopener noreferrer" style="color:var(--green);text-decoration:none;font-weight:500;display:inline-flex;align-items:center;gap:3px;vertical-align:baseline;">Hentai Park<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a> 部分视频和图片在线源</p>
     <div style="margin-bottom:8px;">
-      <textarea id="urlInput" rows="3" placeholder="每行一个 .js 直链，或粘贴 plugin.json 订阅链接"></textarea>
+      <textarea id="urlInput" rows="3" placeholder="每行一个 .js 直链，或粘贴.json 订阅链接"></textarea>
     </div>
     <div class="row" style="align-items:center;justify-content:space-between;">
       <input id="fileInput" type="file" accept=".js,.json" onchange="importFile(this)" style="font-size:12px;color:var(--muted);flex:1;min-width:160px;" />
@@ -244,9 +256,21 @@
   <div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
       <h2 style="margin:0;">3. 插件管理</h2>
-      <button id="updateAllBtn" class="sec" style="padding:5px 10px;font-size:12px;" onclick="updateAllPlugins()">检查更新</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="sec btn-ico" onclick="clearCache()" title="清理缓存" aria-label="清理缓存" style="padding:5px 10px;font-size:12px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 2v2"/><path d="M12 3h-2"/><path d="M13.5 10.5 22 2"/><path d="M14.734 13.841a2 2 0 0 0-.314-2.42L12.58 9.58a2 2 0 0 0-2.421-.314l-7.657 4.461A1 1 0 0 0 2.3 15.3l6.403 6.403a1 1 0 0 0 1.571-.204z"/><path d="M20 15v4"/><path d="M22 17h-4"/><path d="M4 4v4"/><path d="m5 18 2-2"/><path d="M6 6H2"/><path d="m7.699 10.7 5.602 5.601"/></svg>
+          <span class="btn-label">清理缓存</span>
+        </button>
+        <button id="updateAllBtn" class="sec btn-ico" onclick="updateAllPlugins()" title="检查更新" aria-label="检查更新" style="padding:5px 10px;font-size:12px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+          <span class="btn-label">检查更新</span>
+        </button>
+      </div>
     </div>
     <p class="card-desc">启用后自动映射为 EmbyX 媒体库</p>
+    <div style="margin:0 0 12px;padding:9px 12px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn-border);font-size:12px;line-height:1.6;color:var(--fg);">
+      <strong style="color:var(--warn);">免责声明：</strong>以下第三方插件仓库均由各自作者独立发布和维护，与 EmbyX 无隶属关系。EmbyX 不对第三方插件的安全性、合法性、可用性及使用风险承担任何责任；安装或更新前，请自行核实来源并判断安全性。
+    </div>
     <div class="toolbar">
       <div class="toolbar-group">
         <label class="chk-label">
@@ -258,28 +282,38 @@
         <button class="danger batch-btn" onclick="batchRemove()" disabled>移除</button>
       </div>
       <div class="toolbar-group">
-        <button id="testAllBtn" onclick="testAll()">一键测活</button>
-        <button class="sec" onclick="disableFailed()">停用失效源</button>
-        <button class="sec" onclick="clearCache()">清理缓存</button>
+        <button id="testAllBtn" class="btn-ico" onclick="testAll()" title="一键测活" aria-label="一键测活">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+          <span class="btn-label">一键测活</span>
+        </button>
       </div>
     </div>
+    <div class="search-row">
+      <div class="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="pluginSearchInput" class="search-input" type="search" placeholder="搜索插件名称或 key" oninput="onPluginSearch(this.value)" />
+      </div>
+      <select id="pluginFilterSel" class="filter-sel" onchange="onPluginFilter(this.value)" aria-label="状态筛选">
+        <option value="all">全部状态</option>
+        <option value="enabled">已启用</option>
+        <option value="disabled">已停用</option>
+        <option value="ok">可播放</option>
+        <option value="partial">仅列表</option>
+        <option value="fail">失效</option>
+        <option value="untested">未检测</option>
+      </select>
+    </div>
     <div id="pluginList" class="list"></div>
+    <div id="pluginPagination" style="display:none;align-items:center;justify-content:center;gap:10px;margin-top:14px;font-size:12px;color:var(--muted);"></div>
   </div>
   </div>
 
   <div id="tabMetadata" style="display:none;">
     <div class="sub">
       <div class="info-line">
-        <span>目标服务器：</span>
-        <code id="metaEmbyUrl">-</code>
-        <button class="copy-btn" onclick="copyText('metaEmbyUrl', this)" title="复制目标服务器地址" aria-label="复制目标服务器地址">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-        </button>
-      </div>
-      <div class="info-line">
-        <span>Server ID：</span>
-        <code id="metaEmbyServerId">-</code>
-        <button class="copy-btn" onclick="copyText('metaEmbyServerId', this)" title="复制目标 Server ID" aria-label="复制目标 Server ID">
+        <span id="metaEmbyUrlLabel">目标服务器：</span>
+        <code id="metaEmbyUrl" ondblclick="toggleServerIdView('metaEmbyUrl', 'metaEmbyUrlLabel', '目标服务器：')" style="cursor:pointer;" title="双击切换 Server ID">-</code>
+        <button class="copy-btn" onclick="copyText('metaEmbyUrl', this)" title="复制" aria-label="复制">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
         </button>
       </div>
@@ -360,7 +394,7 @@
         </div>
       </div>
       <div id="aiModelsWrap" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);">
-        <div class="meta" style="margin:0 0 8px;">勾选需要用于图像识别的模型（会出现在「元数据」的模型下拉框中）：</div>
+        <div class="meta" style="margin:0 0 8px;">请勾选支持图像识别的模型：</div>
         <div id="aiModelsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;max-height:190px;overflow-y:auto;"></div>
       </div>
     </div>
@@ -511,13 +545,35 @@ function toggleTheme() {
 
 applyTheme(localStorage.getItem('embyx_studio_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 
-document.getElementById('entryUrl').textContent = location.origin;
+const _entryEl = document.getElementById('entryUrl');
+_entryEl.dataset.url = location.origin;
+_entryEl.textContent = location.origin;
 
 const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 
+function syncServerIdView(elId, urlVal, idVal) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (urlVal !== undefined) el.dataset.url = urlVal || '-';
+  if (idVal !== undefined) el.dataset.serverId = idVal || '-';
+  const showId = el.dataset.showId === '1';
+  el.textContent = showId ? (el.dataset.serverId || '-') : (el.dataset.url || '-');
+}
+
+function toggleServerIdView(elId, labelId, defaultLabel) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const nextShowId = el.dataset.showId !== '1';
+  el.dataset.showId = nextShowId ? '1' : '0';
+  el.textContent = nextShowId ? (el.dataset.serverId || '-') : (el.dataset.url || '-');
+  const labelEl = document.getElementById(labelId);
+  if (labelEl) labelEl.textContent = nextShowId ? 'Server ID：' : defaultLabel;
+}
+
 async function copyText(elId, btn) {
-  const text = (document.getElementById(elId)?.textContent || '').trim();
+  const el = document.getElementById(elId);
+  const text = (el?.textContent || '').trim();
   if (!text || text === '-') return;
   let ok = false;
   try {
@@ -558,18 +614,23 @@ let currentPlugins = [];
 const selectedKeys = new Set();
 
 function updateSelectionUI() {
-  const total = currentPlugins.length;
-  const count = selectedKeys.size;
+  const filtered = getFilteredPlugins();
+  const total = filtered.length;
+  const count = filtered.filter((p) => selectedKeys.has(p.key)).length;
   const allChk = document.getElementById('selectAllChk');
   allChk.checked = total > 0 && count === total;
   allChk.indeterminate = count > 0 && count < total;
   document.getElementById('selectCount').textContent = `全选 (${count}/${total})`;
-  document.querySelectorAll('.batch-btn').forEach((btn) => { btn.disabled = count === 0; });
+  document.querySelectorAll('.batch-btn').forEach((btn) => { btn.disabled = selectedKeys.size === 0; });
 }
 
 function toggleSelectAll(checked) {
-  selectedKeys.clear();
-  if (checked) currentPlugins.forEach((p) => selectedKeys.add(p.key));
+  const filtered = getFilteredPlugins();
+  if (checked) {
+    filtered.forEach((p) => selectedKeys.add(p.key));
+  } else {
+    filtered.forEach((p) => selectedKeys.delete(p.key));
+  }
   document.querySelectorAll('.pl-chk').forEach((el) => { el.checked = checked; });
   updateSelectionUI();
 }
@@ -578,13 +639,6 @@ function toggleSelectOne(key, checked) {
   if (checked) selectedKeys.add(key);
   else selectedKeys.delete(key);
   updateSelectionUI();
-}
-
-function renderTestBadge(t) {
-  if (!t) return '';
-  if (t.status === 'ok') return `<span class="tag ok">可播</span>`;
-  if (t.status === 'partial') return `<span class="tag warn">仅列表</span>`;
-  return `<span class="tag err">失效</span>`;
 }
 
 async function adminLogin(e) {
@@ -624,7 +678,7 @@ async function refresh() {
   const data = await res.json();
   document.getElementById('loginOverlay').style.display = 'none';
   document.getElementById('logoutBtn').style.display = data.adminAuthEnabled ? 'inline-block' : 'none';
-  document.getElementById('serverIdText').textContent = data.serverId || '-';
+  syncServerIdView('entryUrl', location.origin, data.serverId || '-');
   document.getElementById('serverNameInput').value = data.serverName || 'EmbyX Gateway';
   document.getElementById('proxyInput').value = data.proxy || '';
   if (data.browser) {
@@ -642,40 +696,99 @@ async function refresh() {
   for (const k of [...selectedKeys]) {
     if (!validKeys.has(k)) selectedKeys.delete(k);
   }
+  renderPluginPage();
+}
+
+const PLUGIN_PAGE_SIZE = 20;
+let _pluginPage = 1;
+let _pluginSearch = '';
+let _pluginFilter = 'all';
+
+function onPluginSearch(val) {
+  _pluginSearch = String(val || '').trim().toLowerCase();
+  _pluginPage = 1;
+  renderPluginPage();
+}
+
+function onPluginFilter(val) {
+  _pluginFilter = String(val || 'all');
+  _pluginPage = 1;
+  renderPluginPage();
+}
+
+function goPluginPage(page) {
+  const filteredLen = getFilteredPlugins().length;
+  const totalPages = Math.max(1, Math.ceil(filteredLen / PLUGIN_PAGE_SIZE));
+  _pluginPage = Math.max(1, Math.min(totalPages, page));
+  renderPluginPage();
+}
+
+function getFilteredPlugins() {
+  return currentPlugins.filter((p) => {
+    if (_pluginFilter === 'enabled' && !p.enabled) return false;
+    if (_pluginFilter === 'disabled' && p.enabled) return false;
+    if (_pluginFilter === 'ok' && p.test?.status !== 'ok') return false;
+    if (_pluginFilter === 'partial' && p.test?.status !== 'partial') return false;
+    if (_pluginFilter === 'fail' && (!p.test || p.test.status === 'ok' || p.test.status === 'partial')) return false;
+    if (_pluginFilter === 'untested' && p.test) return false;
+    if (_pluginSearch) {
+      const hay = `${p.name || ''} ${p.key || ''}`.toLowerCase();
+      if (!hay.includes(_pluginSearch)) return false;
+    }
+    return true;
+  });
+}
+
+function renderPluginPage() {
   const list = document.getElementById('pluginList');
-  if (!currentPlugins.length) {
-    list.innerHTML = '<div class="meta">暂无插件</div>';
+  const pager = document.getElementById('pluginPagination');
+  const filtered = getFilteredPlugins();
+  if (!filtered.length) {
+    list.innerHTML = `<div class="meta">${(_pluginSearch || _pluginFilter !== 'all') ? '未找到匹配插件' : '暂无插件'}</div>`;
+    if (pager) pager.style.display = 'none';
     updateSelectionUI();
     return;
   }
-  list.innerHTML = currentPlugins.map(p => `
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PLUGIN_PAGE_SIZE));
+  if (_pluginPage > totalPages) _pluginPage = totalPages;
+  const sorted = [...filtered].sort((a, b) => (!!b.enabled - !!a.enabled));
+  const start = (_pluginPage - 1) * PLUGIN_PAGE_SIZE;
+  const slice = sorted.slice(start, start + PLUGIN_PAGE_SIZE);
+  list.innerHTML = slice.map(p => `
     <div class="item">
       <div class="item-top">
         <div class="item-left">
           <input class="chk pl-chk" type="checkbox" ${selectedKeys.has(p.key) ? 'checked' : ''} onchange="toggleSelectOne('${p.key}', this.checked)" />
-          <div class="item-title">${p.name} <span class="meta">(${p.key} · v${p.version})</span></div>
+          <div class="item-title"><span class="item-name">${p.name}</span><button class="test-ico-btn" onclick="testPlugin('${p.key}')" title="网址检查" aria-label="网址检查" style="flex-shrink:0;margin-left:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 7v4"/><path d="M11 15h.01"/></svg></button></div>
         </div>
         <div class="item-badges">
-          ${renderTestBadge(p.test)}
           <button class="pill ${p.useProxy ? 'proxy' : 'direct'}" onclick="toggleProxy('${p.key}', ${!p.useProxy})" title="点击切换直连 / 代理">${p.useProxy ? '代理' : '直连'}</button>
-          <span class="tag ${p.enabled ? 'ok' : ''}">${p.enabled ? '已启用' : '已停用'}</span>
+          <button class="pill ${p.enabled ? 'on' : 'off'}" onclick="toggle('${p.key}', ${!p.enabled})" title="点击切换启用 / 停用">${p.enabled ? '已启用' : '已停用'}</button>
         </div>
       </div>
-      <div class="meta">${p.description || ''}</div>
+      <div class="item-sub">${p.key} · v${p.version}</div>
+      ${p.description ? `<div class="meta">${p.description}</div>` : ''}
       <div class="meta" style="margin-top:6px;">
         <span class="tag">type: ${p.type}</span>
         <span class="tag">category: ${p.category}</span>
         <span class="tag ${p.networkMode === 'browser' ? 'warn' : ''}">network: ${p.networkMode}</span>
       </div>
-      <div class="actions">
-        <button class="sec" onclick="toggle('${p.key}', ${!p.enabled})">${p.enabled ? '停用' : '启用'}</button>
-        <button class="sec" onclick="testPlugin('${p.key}')">测活</button>
-        ${(p.feeds && p.feeds.length > 1) ? `<select class="feed-sel" onchange="changeFeed('${p.key}', this.value)" title="数据源栏目">${p.feeds.map(f => `<option value="${f.key}" ${f.key === p.activeFeed ? 'selected' : ''}>栏目：${f.label || f.key}</option>`).join('')}</select>` : ''}
-        <button class="danger" onclick="delPlugin('${p.key}')">移除</button>
-      </div>
+      ${(p.feeds && p.feeds.length > 1) ? `<div class="actions"><select class="feed-sel" onchange="changeFeed('${p.key}', this.value)" title="数据源栏目">${p.feeds.map(f => `<option value="${f.key}" ${f.key === p.activeFeed ? 'selected' : ''}>栏目：${f.label || f.key}</option>`).join('')}</select></div>` : ''}
       <div id="out_${p.key}" class="out ${p.test?.status === 'fail' ? 'err' : ''}" style="${p.test ? 'display:block' : ''}">${p.test ? (p.test.status === 'ok' ? '✅ 可播：' : p.test.status === 'partial' ? '⚠️ 仅列表：' : '❌ 失效：') + p.test.message : ''}</div>
     </div>
   `).join('');
+  if (pager) {
+    if (totalPages > 1) {
+      pager.style.display = 'flex';
+      pager.innerHTML = `
+        <button class="sec" style="padding:5px 10px;font-size:12px;" ${_pluginPage <= 1 ? 'disabled' : ''} onclick="goPluginPage(${_pluginPage - 1})">上一页</button>
+        <span style="font-variant-numeric:tabular-nums;">${_pluginPage} / ${totalPages}（共 ${filtered.length} 个）</span>
+        <button class="sec" style="padding:5px 10px;font-size:12px;" ${_pluginPage >= totalPages ? 'disabled' : ''} onclick="goPluginPage(${_pluginPage + 1})">下一页</button>
+      `;
+    } else {
+      pager.style.display = 'none';
+    }
+  }
   updateSelectionUI();
 }
 
@@ -773,15 +886,26 @@ async function delPlugin(key) {
   refresh();
 }
 
-async function testPlugin(key, silent = false) {
+let _testAllRunning = false;
+let _testAllAborted = false;
+let _testAllController = null;
+
+async function testPlugin(key, silent = false, outerSignal = null) {
   const out = document.getElementById('out_' + key);
   if (out) {
     out.style.display = 'block';
     out.className = 'out';
     out.textContent = '正在测试列表抓取与视频流解析...';
   }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort('timeout'), 12000);
+  const onOuterAbort = () => ctrl.abort('stopped');
+  if (outerSignal) {
+    if (outerSignal.aborted) { clearTimeout(timer); return 'aborted'; }
+    outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+  }
   try {
-    const r = await fetch(`/admin/api/plugins/${key}/test`, { method: 'POST' });
+    const r = await fetch(`/admin/api/plugins/${key}/test`, { method: 'POST', signal: ctrl.signal });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || '测试失败');
     if (out) {
@@ -791,58 +915,60 @@ async function testPlugin(key, silent = false) {
     if (!silent) refresh();
     return d.status;
   } catch (e) {
+    const isAbort = e.name === 'AbortError' || ctrl.signal.aborted;
+    const msg = ctrl.signal.reason === 'timeout' ? '单源测活超时（12s）' : (isAbort ? '已停止' : e.message);
     if (out) {
       out.className = 'out err';
-      out.textContent = '❌ ' + e.message;
+      out.textContent = (ctrl.signal.reason === 'stopped' ? '⏹ ' : '❌ ') + msg;
     }
     if (!silent) refresh();
-    return 'fail';
+    return ctrl.signal.reason === 'stopped' ? 'aborted' : 'fail';
+  } finally {
+    clearTimeout(timer);
+    if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
   }
 }
 
 async function testAll() {
-  if (!currentPlugins.length) return toast('暂无插件');
   const btn = document.getElementById('testAllBtn');
-  btn.disabled = true;
+  const label = btn.querySelector('.btn-label') || btn;
+  if (_testAllRunning) {
+    _testAllAborted = true;
+    if (_testAllController) _testAllController.abort('stopped');
+    label.textContent = '正在停止...';
+    return;
+  }
+  if (!currentPlugins.length) return toast('暂无插件');
+  _testAllRunning = true;
+  _testAllAborted = false;
+  _testAllController = new AbortController();
   const total = currentPlugins.length;
   let done = 0, ok = 0;
   const queue = currentPlugins.map((p) => p.key);
-  btn.textContent = `测活中 0/${total}...`;
+  label.textContent = `停止测活 0/${total}`;
   const worker = async () => {
-    while (queue.length) {
+    while (queue.length && !_testAllAborted) {
       const key = queue.shift();
-      const status = await testPlugin(key, true);
+      const status = await testPlugin(key, true, _testAllController.signal);
+      if (status === 'aborted') break;
       if (status === 'ok') ok++;
       done++;
-      btn.textContent = `测活中 ${done}/${total}...`;
+      if (!_testAllAborted) label.textContent = `停止测活 ${done}/${total}`;
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, total) }, worker));
-  btn.disabled = false;
-  btn.textContent = '一键测活';
+  await Promise.all(Array.from({ length: Math.min(8, total) }, worker));
+  const stopped = _testAllAborted;
+  _testAllRunning = false;
+  _testAllAborted = false;
+  _testAllController = null;
+  label.textContent = '一键测活';
   await refresh();
-  toast(`测活完成：${ok}/${total} 个可播`);
-}
-
-async function disableFailed() {
-  const tested = currentPlugins.filter((p) => p.test);
-  if (!tested.length) return toast('请先点击「一键测活」检测站点状态');
-  const badKeys = tested.filter((p) => p.test.status !== 'ok' && p.enabled).map((p) => p.key);
-  if (!badKeys.length) return toast('没有需要停用的失效源');
-  const r = await fetch('/admin/api/plugins/batch-toggle', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ keys: badKeys, enabled: false }),
-  });
-  if (r.ok) {
-    toast(`已停用 ${badKeys.length} 个失效源`);
-    refresh();
-  }
+  toast(stopped ? `已停止测活：已完成 ${done}/${total}（${ok} 个可播）` : `测活完成：${ok}/${total} 个可播`);
 }
 
 async function updateAllPlugins() {
   const btn = document.getElementById('updateAllBtn');
-  btn.disabled = true; btn.textContent = '检查中...';
+  btn.disabled = true; btn.style.opacity = '0.5';
   try {
     const r = await fetch('/admin/api/plugins/update-all', { method: 'POST' });
     const d = await r.json();
@@ -855,7 +981,7 @@ async function updateAllPlugins() {
   } catch (e) {
     toast('错误：' + e.message);
   } finally {
-    btn.disabled = false; btn.textContent = '检查更新';
+    btn.disabled = false; btn.style.opacity = '';
   }
 }
 
@@ -956,20 +1082,16 @@ async function clearLogs() {
 }
 
 function applyMetaState(meta) {
-  const urlEl = document.getElementById('metaEmbyUrl');
-  const idEl = document.getElementById('metaEmbyServerId');
   const statusEl = document.getElementById('metaLoginStatus');
   const sel = document.getElementById('aiLibrarySelect');
   if (!meta || !meta.server) {
-    urlEl.textContent = '-';
-    idEl.textContent = '-';
+    syncServerIdView('metaEmbyUrl', '-', '-');
     statusEl.textContent = '未登录';
     sel.innerHTML = '<option value="">请先登录 Emby / Jellyfin / OpenList</option>';
     sel.disabled = true;
     return;
   }
-  urlEl.textContent = meta.server;
-  idEl.textContent = meta.serverId || '-';
+  syncServerIdView('metaEmbyUrl', meta.server, meta.serverId || '-');
   document.getElementById('aiEmbyUrl').value = meta.server;
   document.getElementById('aiEmbyUser').value = meta.username || '';
   const typeLabel = meta.serverType === 'openlist' ? 'OpenList' : (meta.isJellyfin ? 'Jellyfin' : 'Emby');
@@ -992,7 +1114,7 @@ function renderAiModelsList() {
   if (!box) return;
   const list = Array.from(new Set([...aiSelectedModels, ...aiAvailableModels]));
   if (!list.length) {
-    box.innerHTML = '<div class="meta" style="margin:0;">尚未读取模型，填写 Base URL 后点击「读取模型」</div>';
+    box.innerHTML = '<div class="meta" style="margin:0;">暂无模型</div>';
     return;
   }
   box.innerHTML = list.map(m => {
